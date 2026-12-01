@@ -1,0 +1,105 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Status dashboard · {{ project.name }} · Orion{% endblock %}
+{% block main_width %}1100px{% endblock %}
+
+{% block head %}
+<style>
+  /* User Story 2: project status dashboard. Colors come from orion.css tokens only. */
+  .status-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3); }
+  .status-tiles .tile { padding: var(--s3) var(--s4); border-radius: var(--r-ctl); background: var(--surface-2);
+                        color: var(--muted); font-size: var(--t-sm); font-weight: 600; }
+  .status-tiles .tile strong { display: block; color: var(--text); font-size: 28px; line-height: 1.2; }
+  .status-tiles #tile-overdue strong { color: var(--err-text); }
+  .status-tiles #tile-percent { background: var(--accent-soft); color: var(--accent-text); }
+  .status-tiles #tile-percent strong { color: var(--accent-text); }
+  .dash-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 var(--s5); }
+  @media (max-width: 900px) { .dash-grid { grid-template-columns: minmax(0, 1fr); } }
+  #timeline ol { list-style: none; margin: 0; padding: 0; }
+  #timeline li { padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
+  #timeline li:last-child { border-bottom: 0; }
+  #members .member-card { padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--r-ctl);
+                          margin-bottom: var(--s3); }
+  #members .member-card h3 { margin: 0 0 var(--s1); font-size: 15px; }
+  #dashboard-tasks form.inline select { padding: 4px 8px; }
+  #dashboard-tasks form.inline button { padding: 5px 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>{{ project.name }} dashboard</h1>
+  <a class="button secondary" href="{% url 'project-standup' project.pk %}">Standup</a>
+  <a class="button secondary" href="{% url 'project-schedule' project.pk %}">Schedule</a>
+</div>
+
+<section class="card" id="tiles" aria-label="Status summary">
+  <div class="status-tiles">
+    <div class="tile" id="tile-not-started">Not Started: <strong>{{ tiles.not_started }}</strong></div>
+    <div class="tile" id="tile-in-progress">In Progress: <strong>{{ tiles.in_progress }}</strong></div>
+    <div class="tile" id="tile-complete">Complete: <strong>{{ tiles.complete }}</strong></div>
+    <div class="tile" id="tile-overdue">Overdue: <strong>{{ tiles.overdue }}</strong></div>
+    <div class="tile" id="tile-percent"><strong>{{ tiles.percent_complete }}% complete</strong></div>
+  </div>
+</section>
+
+<div class="dash-grid">
+  <section class="card" id="timeline" aria-labelledby="h-timeline">
+    <h2 id="h-timeline">Recent status changes</h2>
+    {% if timeline %}
+    <ol>
+      {% for e in timeline %}
+      <li>
+        <span class="small muted nowrap">{{ e.changed_at|date:"M j, g:i A" }}</span> -
+        {{ e.changed_by|default:"System" }} moved "{{ e.task }}" from {{ e.old_status }} to {{ e.new_status }}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="muted">No activity yet</p>
+    {% endif %}
+  </section>
+
+  <section class="card" id="members" aria-labelledby="h-members">
+    <h2 id="h-members">By assignee</h2>
+    {% for m in members %}
+    <div class="member-card"><h3>{{ m.name }}</h3>
+      Not Started {{ m.not_started }} | In Progress {{ m.in_progress }} | Complete {{ m.complete }}</div>
+    {% empty %}
+    <p class="muted">No tasks yet.</p>
+    {% endfor %}
+  </section>
+</div>
+
+<section class="card" id="dashboard-tasks" aria-labelledby="h-tasks">
+  <h2 id="h-tasks">Change a task's status</h2>
+  {% if tasks %}
+  <div class="table-wrap">
+  <table>
+    <tr><th>Task</th><th>Assignee</th><th>Due</th><th>Status</th></tr>
+    {% for task in tasks %}
+    <tr>
+      <td>{{ task.title }}</td>
+      <td>{{ task.assignee.username|default:"Unassigned" }}</td>
+      <td class="nowrap">{{ task.scheduled_end|date:"M j" }}</td>
+      <td>
+        <form class="inline" method="post" action="{% url 'update-task-status' task.pk %}">
+          {% csrf_token %}
+          <label class="sr-only" for="status-{{ task.pk }}">Status of {{ task.title }}</label>
+          <select id="status-{{ task.pk }}" name="status">
+            {% for value, label in statuses %}
+            <option value="{{ value }}" {% if value == task.status %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button>Save</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No tasks yet. Add them on the <a href="{% url 'project-schedule' project.pk %}">schedule</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

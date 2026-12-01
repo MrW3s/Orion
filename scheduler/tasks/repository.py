@@ -14,13 +14,22 @@ from django.utils import timezone
 from common.errors import ReportNotFound, TaskNotFound
 from scheduling import ScheduleResult
 
-from .models import GanttReport, StandupOrder, Task, TaskEvent
+from .models import GanttReport, StandupOrder, Task, TaskEvent, TaskEventKind
 
 
 class TaskRepository:
     def get(self, task_id: int) -> Task:
         try:
             return Task.objects.get(pk=task_id)
+        except Task.DoesNotExist:
+            raise TaskNotFound(f"Task {task_id} does not exist") from None
+
+    def get_for_update(self, task_id: int) -> Task:
+        """The task, locked until the transaction ends, so a status change reads the
+        real old value even if someone else changes it at the same moment.
+        (SQLite locks the whole database on write instead; this matters on PostgreSQL.)"""
+        try:
+            return Task.objects.select_for_update().get(pk=task_id)
         except Task.DoesNotExist:
             raise TaskNotFound(f"Task {task_id} does not exist") from None
 
@@ -96,6 +105,12 @@ class TaskRepository:
             TaskEvent.objects.filter(project_id=project_id, created_at__gte=since)
             .select_related("actor").order_by("created_at", "id")
         )
+
+    def latest_status_changes(self, project_id: int, limit: int) -> list[TaskEvent]:
+        """The newest status changes on the project, newest first (US2 timeline)."""
+        status_kinds = [TaskEventKind.IN_PROGRESS, TaskEventKind.DONE, TaskEventKind.REOPENED]
+        return list(TaskEvent.objects.filter(project_id=project_id, kind__in=status_kinds)
+                    .select_related("task", "actor").order_by("-created_at", "-id")[:limit])
 
     def standup_order(self, project_id: int) -> list[int]:
         return list(StandupOrder.objects.filter(project_id=project_id)

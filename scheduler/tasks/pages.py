@@ -8,6 +8,12 @@
     POST /projects/<id>/gantt/  Gantt story: report that the chart looks wrong
     POST /projects/<id>/gantt/reports/<report_id>/resolve/
                                 Gantt story: a project manager marks a report resolved
+    GET  /projects/<id>/dashboard/
+                                User Story 2: status tiles, the 10 newest status changes and a
+                                card per assignee (project managers and admins on the project)
+    POST /tasks/<task_id>/status/
+                                User Story 2: change a task's status (its assignee, a project
+                                manager or an admin); logged like every status change
     GET  /projects/<id>/standup/
                                 standup story: the page shell; standup.js fills it from
                                 GET /api/projects/<id>/standup/
@@ -21,17 +27,20 @@ Like views.py, every request goes through task_service(); the rules live in serv
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.services import RoleService
-from common.errors import DomainError, NotAllowed, NotAProjectMember
+from common.errors import (DomainError, InvalidTask, NotAllowed, NotAProjectMember, ProjectNotFound,
+                           TaskNotFound)
 from projects.access import ProjectAccess
 
-from .container import standup_service, task_service
+from .container import standup_service, status_dashboard_service, task_service
 from .forms import AddTaskForm, EditDependenciesForm, GanttReportForm, UpdateTaskForm
 from .gantt import build_chart
+from .models import TaskStatus
 from .services import NewTask
 
 
@@ -100,6 +109,7 @@ def schedule(request, project_id: int):
                                  "blocked": t.is_blocked, "blocked_reason": t.blocked_reason}
                           for t in tasks},
         "show_risk": service.can_view_risk(request.user),  # PM story: slack + critical path
+        "show_dashboard": status_dashboard_service().can_view(request.user),  # User Story 2
         "open_reports": len(service.open_gantt_reports(request.user, project_id)) if can_review else 0,
     })
 
@@ -180,3 +190,43 @@ def resolve_gantt_report(request, project_id: int, report_id: int):
         reporter = report.reporter.username if report.reporter else "a former user"
         messages.success(request, f"Marked {reporter}’s report as resolved.")
     return redirect("project-gantt", project_id=project_id)
+
+
+# ---- User Story 2: project status dashboard ------------------------------
+@login_required
+def project_dashboard(request, project_id: int):
+    """Anonymous: login page. Client: their own dashboard. Team member: 403.
+    Unknown project: 404. Not on the project: 403, like every team page."""
+    if RoleService().can(request.user, "client_dashboard"):
+        return redirect("client-dashboard")
+    service = status_dashboard_service()
+    try:
+        board = service.dashboard(request.user, project_id)
+    except ProjectNotFound:
+        raise Http404("No such project") from None
+    except (NotAllowed, NotAProjectMember) as exc:
+        raise PermissionDenied(str(exc)) from exc
+    return render(request, "tasks/project_dashboard.html", {
+        "project": board.project, "tiles": board.tiles, "timeline": board.timeline,
+        "members": board.members, "tasks": board.tasks, "statuses": TaskStatus.choices,
+    })
+
+
+@login_required
+@require_POST
+def update_task_status(request, task_id: int):
+    """Change one task's status from a form. Bad status: 400, nothing changes."""
+    service = task_service()
+    try:
+        task = service.update_status(request.user, task_id, request.POST.get("status", ""))
+    except TaskNotFound:
+        raise Http404("No such task") from None
+    except (NotAllowed, NotAProjectMember) as exc:
+        raise PermissionDenied(str(exc)) from exc
+    except InvalidTask as exc:
+        return HttpResponseBadRequest(str(exc))
+    messages.success(request, f"“{task.title}” is now {task.get_status_display()}.")
+    # Back to the dashboard for managers; the schedule for an assignee (no dashboard).
+    if status_dashboard_service().can_view(request.user):
+        return redirect("project-dashboard", project_id=task.project_id)
+    return redirect("project-schedule", project_id=task.project_id)

@@ -7,6 +7,7 @@ from projects.access import ProjectAccess
 from scheduling import Scheduler
 
 from .repository import TaskRepository
+from .dashboard_service import StatusDashboardService
 from .services import TaskService
 from .standup_service import StandupService
 
@@ -25,6 +26,14 @@ def standup_service() -> StandupService:
     return StandupService(
         repository=TaskRepository(),
         scheduler=Scheduler(),
+        access=ProjectAccess(),
+        roles=RoleService(),
+    )
+
+
+def status_dashboard_service() -> StatusDashboardService:
+    return StatusDashboardService(
+        repository=TaskRepository(),
         access=ProjectAccess(),
         roles=RoleService(),
     )

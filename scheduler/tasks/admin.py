@@ -7,6 +7,9 @@ from .models import GanttReport, Task, TaskEvent
 class TaskAdmin(admin.ModelAdmin):
     list_display = ["title", "project", "kind", "status", "scheduled_start", "scheduled_end", "blocked_since"]
     list_filter = ["project", "status", "kind"]
+    # These change only through TaskService, which logs every change for the
+    # standup and status dashboard. Editing them here would skip the log.
+    readonly_fields = ["status", "assignee", "blocked_since", "blocked_reason"]
 
 
 @admin.register(GanttReport)

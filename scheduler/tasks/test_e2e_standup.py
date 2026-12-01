@@ -61,12 +61,13 @@ class StandupEndToEnd(StaticLiveServerTestCase):
         other.members.add(self.alice)
         service = TaskService(TaskRepository(), Scheduler(), ProjectAccess(), InMemoryPublisher())
 
-        def add(title):
+        def add(title, assignee=None):
             return service.add_task(self.alice, self.project.pk,
-                                    NewTask(title, start_date=today, end_date=today + timedelta(days=1)))
+                                    NewTask(title, start_date=today, end_date=today + timedelta(days=1),
+                                            assignee_id=assignee.pk if assignee else None))
         add("Build")
         add("Launch")
-        design = add("Design")
+        design = add("Design", assignee=bob)
         service.update_status(bob, design.pk, "complete")  # done today
         self.page = self.browser.new_page(viewport={"width": 1280, "height": 900})
 

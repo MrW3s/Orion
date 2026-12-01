@@ -82,7 +82,7 @@ class ActivityLogIsRecorded(StandupFixture):
         self.assertEqual((event.kind, event.actor, event.new_value), ("created", self.alice, "bug"))
 
     def test_status_changes_log_in_progress_done_and_reopened(self):
-        task = self.add("Design")
+        task = self.add("Design", assignee_id=self.bob.pk)
         self.service.update_status(self.bob, task.pk, TaskStatus.IN_PROGRESS)
         self.service.update_status(self.bob, task.pk, TaskStatus.COMPLETE)
         self.service.update_status(self.bob, task.pk, TaskStatus.TODO)
@@ -91,7 +91,7 @@ class ActivityLogIsRecorded(StandupFixture):
         self.assertEqual((done.old_value, done.new_value, done.actor), ("in_progress", "complete", self.bob))
 
     def test_unchanged_status_logs_nothing(self):
-        task = self.add("Design")
+        task = self.add("Design", assignee_id=self.bob.pk)
         self.service.update_status(self.bob, task.pk, TaskStatus.TODO)
         self.assertEqual(self.kinds(task), ["created"])
 
@@ -154,11 +154,11 @@ class ActivityLogIsRecorded(StandupFixture):
 
 class UpdateTaskFromSchedulePage(StandupFixture):
     def test_form_saves_only_what_changed(self):
-        task = self.add("API")
+        task = self.add("API", assignee_id=self.bob.pk)
         self.client.force_login(self.bob)
         url = reverse("project-schedule", args=[self.project.pk])
         self.client.post(url, {"upd-task_id": task.pk, "upd-status": "in_progress",
-                               "upd-assignee_id": self.bob.pk, "upd-blocked": "on",
+                               "upd-assignee_id": self.alice.pk, "upd-blocked": "on",
                                "upd-blocked_reason": "Needs design sign-off"})
         self.assertEqual(self.kinds(task), ["created", "in_progress", "reassigned", "blocked"])
 

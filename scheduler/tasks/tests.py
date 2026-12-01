@@ -119,7 +119,8 @@ class Story1AddTask(Fixture):
 
 class Story2UpdateStatus(Fixture):
     def test_status_saved_and_broadcast(self):
-        task = self.service.add_task(self.alice, self.project.pk, new_task("Write copy"))
+        task = self.service.add_task(self.alice, self.project.pk,
+                                     new_task("Write copy", assignee_id=self.bob.pk))
         # Given bob is viewing the schedule; when he marks it in progress
         self.service.update_status(self.bob, task.pk, TaskStatus.IN_PROGRESS)
         # Then it is saved...
@@ -131,17 +132,31 @@ class Story2UpdateStatus(Fixture):
         self.assertEqual(event.data["status"], "in_progress")
 
     def test_same_status_does_not_broadcast(self):
-        task = self.service.add_task(self.alice, self.project.pk, new_task("Write copy"))
+        task = self.service.add_task(self.alice, self.project.pk,
+                                     new_task("Write copy", assignee_id=self.bob.pk))
         before = len(self.publisher.events)
         self.service.update_status(self.bob, task.pk, TaskStatus.TODO)
         self.assertEqual(len(self.publisher.events), before)
+
+    def test_only_the_assignee_can_change_status(self):
+        # User Story 2 (Sprint 4) narrowed story 2: a team member can change the
+        # status of their own tasks; managers and admins can change any.
+        from common.errors import NotAllowed
+        task = self.service.add_task(self.alice, self.project.pk,
+                                     new_task("Write copy", assignee_id=self.alice.pk))
+        with self.assertRaises(NotAllowed):
+            self.service.update_status(self.bob, task.pk, TaskStatus.IN_PROGRESS)
+        with self.assertRaises(NotAllowed):  # nor take the task first, then change it
+            self.service.reassign(self.bob, task.pk, self.bob.pk)
+        task.refresh_from_db()
+        self.assertEqual((task.status, task.assignee), (TaskStatus.TODO, self.alice))
 
 
 class ApiAndRealtime(Fixture):
     """End to end: REST call by one user -> WebSocket message to another."""
 
     def test_status_change_reaches_other_members_websocket(self):
-        task = Task.objects.create(project=self.project, title="Launch")
+        task = Task.objects.create(project=self.project, title="Launch", assignee=self.alice)
 
         async def scenario():
             communicator = WebsocketCommunicator(application, f"/ws/projects/{self.project.pk}/",
@@ -654,3 +669,30 @@ class GanttLayout(TestCase):
         from .gantt import build_chart
         chart = build_chart([], START)
         self.assertEqual((chart.rows, chart.days, chart.today_left), ([], 0, None))
+
+
+class StatusDashboardExtras(Fixture):
+    """User Story 2 rules the TC2 tests don't cover (see tasks/test_status_dashboard.py)."""
+
+    def test_pm_who_is_not_on_the_project_gets_403(self):
+        from accounts.models import Profile, Role
+        pm = User.objects.create_user("other_pm", password="pw")
+        Profile.objects.create(user=pm, role=Role.PROJECT_MANAGER)
+        self.client.force_login(pm)
+        response = self.client.get(reverse("project-dashboard", args=[self.project.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_api_also_refuses_a_non_assignee(self):
+        task = Task.objects.create(project=self.project, title="Launch", assignee=self.alice)
+        client = APIClient()
+        client.force_authenticate(self.bob)
+        response = client.patch(f"/api/tasks/{task.pk}/status/", {"status": "complete"}, format="json")
+        self.assertEqual(response.status_code, 403)
+        task.refresh_from_db()
+        self.assertEqual(task.status, TaskStatus.TODO)
+
+    def test_admin_site_cannot_change_status_without_the_log(self):
+        from django.contrib import admin
+        model_admin = admin.site._registry[Task]
+        for field in ("status", "assignee", "blocked_since", "blocked_reason"):
+            self.assertIn(field, model_admin.readonly_fields)
