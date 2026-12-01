@@ -28,10 +28,11 @@ python manage.py runserver
   *Address already in use*, a server is already running: use it, or stop it with Ctrl+C first.
 * After pulling new code, run `python manage.py migrate` again.
 
-Tests (183 backend, including one end-to-end browser test, plus 24 frontend component tests):
+Tests (257 backend, including one end-to-end browser test, plus 24 frontend component tests):
 
 ```bash
 python manage.py test accounts projects scheduling tasks clients common
+python manage.py test tasks.test_status_dashboard   # just User Story 2's 14 tests (TC2-01 to TC2-14)
 npm install && npm test        # frontend component tests: node --test + jsdom (Node 20+)
 ```
 
@@ -60,7 +61,7 @@ It only touches the demo project; existing users keep their passwords.
 |---|---|---|
 | GET | `/api/projects/{id}/tasks/` | view schedule |
 | POST | `/api/projects/{id}/tasks/` | 1: add task `{title, start_date, end_date, depends_on_ids, assignee_id, description}` (title and both dates required) |
-| PATCH | `/api/tasks/{id}/status/` | 2: `{status: "todo" \| "in_progress" \| "complete"}` |
+| PATCH | `/api/tasks/{id}/status/` | 2: `{status: "todo" \| "in_progress" \| "complete"}`. Only the task's assignee, a project manager or an admin (403 otherwise); every change is logged |
 | GET | `/api/projects/{id}/risk/` | PM: task ordering, critical path and project end (project managers and admins) |
 | PUT | `/api/tasks/{id}/dependencies/` | PM: `{depends_on_ids}` replaces a task's dependencies; a cycle is rejected (400) and nothing changes |
 | POST | `/api/tasks/{id}/block/` | standup: `{reason}` marks a task blocked (it keeps the date it was first blocked) |
@@ -91,6 +92,7 @@ Open http://127.0.0.1:8000/ and log in.
 | `/dashboard/` | clients | client dashboard: goes straight to your project, or lists them if you own several |
 | `/dashboard/{id}/` | the project's owner | view-only progress (% complete, each task's name, status and dates), the project's **Gantt chart**, and "Notes for the team". Internal details (assignees, descriptions, dependencies, slack, team members) are never shown, on the chart either. Below the chart, "Does something look wrong?" reports it to the scrum master. A project you don't own says it's out of scope for your permissions and takes you to yours |
 | `/projects/{id}/` | project members | story 1: the schedule, plus a form to add a task (name, start date, end date, assignee, type: task or bug, dependencies). "Update a task" changes a task's status, assignee, or blocked state (with a reason); every change is written to the activity log the standup page reads. Updates live when anyone changes the project. Below it, "Edit dependencies" changes what a task depends on; a circular dependency is flagged and nothing changes. Project managers and admins also see each task's slack, with critical tasks marked, and how many Gantt chart reports are open. If the project has an owner, "Notes from the client" lists the notes they've left |
+| `/projects/{id}/dashboard/` | project managers and admins on the project | User Story 2: opened with **Status dashboard** on the schedule. Tiles for Not Started, In Progress, Complete, Overdue (end date before today and not Complete) and percent complete; the 10 newest status changes, newest first; a card per assignee plus Unassigned; and a form to change any task's status (posts to `/tasks/{id}/status/`). Team members get 403 and clients go to their own dashboard |
 | `/projects/{id}/standup/` | project members | standup story: opened with the **Standup** button on the schedule. One page for the daily standup: a project selector, the time window (since last standup, today, last 24 hours or a custom range; all kept in the URL), six summary tiles with the change against the previous window (click one to filter the task list), an activity timeline, a card per person (drag or ↑ ↓ to reorder; **Next speaker** highlights the next one), schedule health (critical path, slips, what moved downstream) and every blocked task, oldest first. Refreshes every minute; **Present** hides the menu and enlarges the text |
 | `/projects/{id}/gantt/` | project members | Gantt story: opened with the **Gantt chart** button on the schedule. One bar per task, in dependency order, with its name, assignee, status and dates, and a line for today; your own tasks are marked. Read-only, and it redraws live when the project changes. Below it, anyone can report that the chart looks wrong; project managers and admins (the scrum master) see the open reports there and mark them resolved |
 
@@ -99,8 +101,8 @@ Open http://127.0.0.1:8000/ and log in.
 | Role | Can |
 |---|---|
 | Client | on their own dashboard: follow the progress and Gantt chart of the projects they own, leave notes for the team, and report a chart that looks wrong. Never sees the team's pages, can't change anything and can't be assigned tasks |
-| Team member | view the schedule and Gantt chart of their projects, add tasks, edit dependencies, update task status, report a chart that looks wrong |
-| Project manager | everything a team member can, plus create projects, see slack and the critical path, and read and resolve Gantt chart reports (acts as the scrum master) |
+| Team member | view the schedule and Gantt chart of their projects, add tasks, edit dependencies, change the status of (and reassign) tasks assigned to them, report a chart that looks wrong |
+| Project manager | everything a team member can, plus change the status of any task, open the status dashboard, create projects, see slack and the critical path, and read and resolve Gantt chart reports (acts as the scrum master) |
 | Administrator | everything except the client dashboard, plus manage users and roles and set project owners |
 
 Superusers are always administrators. Non-admins who open `/users/` or try to change a role get "Access denied" (403).

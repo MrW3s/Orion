@@ -144,18 +144,30 @@ class TaskService:
         task.refresh_from_db()
         return task
 
-    # ---- Story 2 -----------------------------------------------------
+    # ---- Story 2 (+ User Story 2, Sprint 4) ----------------------------
+    def can_change_status(self, user, task: Task) -> bool:
+        """The task's assignee, or a project manager / admin (US2 S5, F5)."""
+        if self._roles.can(user, "update_any_status"):
+            return True
+        return self._roles.can(user, "update_status") and task.assignee_id == user.pk
+
     def update_status(self, user, task_id: int, status: str) -> Task:
+        """The only way a task's status changes, so every change is logged (US2 S2).
+        An unknown status, or a user who may not change this task, changes and
+        logs nothing (F3, F5); saving the same status logs nothing (F4)."""
         if status not in TaskStatus.values:
             raise InvalidTask(f"Unknown status {status!r}")
         task = self._repo.get(task_id)
         self._access.require_member(user, task.project_id)
-
-        if task.status == status:
-            return task  # nothing changed, nothing to broadcast
+        if not self.can_change_status(user, task):
+            raise NotAllowed("Only the task's assignee, a project manager or an administrator "
+                             "can change its status")
 
         with transaction.atomic():
+            task = self._repo.get_for_update(task_id)  # read the real old value
             old = task.status
+            if old == status:
+                return task  # nothing changed: nothing to log or broadcast
             task = self._repo.save_status(task, status)
             self._repo.log_event(task, EVENT_FOR_STATUS[status], user, old, status)
             transaction.on_commit(lambda: self._publisher.publish(
@@ -203,6 +215,10 @@ class TaskService:
         task = self._repo.get(task_id)
         self._access.require_member(user, task.project_id)
         self._require(user, "update_status", "Your role can't change tasks")
+        if not self.can_change_status(user, task):
+            # Otherwise anyone could take a task and then change its status (US2 F5).
+            raise NotAllowed("Only the task's assignee, a project manager or an administrator "
+                             "can reassign it")
         self._check_assignee(task.project_id, assignee_id)
         if task.assignee_id == assignee_id:
             return task

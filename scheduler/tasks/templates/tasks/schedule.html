@@ -6,6 +6,7 @@
 {% block content %}
 <div class="page-head">
   <h1>{{ project.name }}</h1>
+  {% if show_dashboard %}<a class="button secondary" href="{% url 'project-dashboard' project.pk %}">Status dashboard</a>{% endif %}
   <a class="button secondary" href="{% url 'project-standup' project.pk %}">Standup</a>
   <a class="button" href="{% url 'project-gantt' project.pk %}">Gantt chart</a>
 </div>

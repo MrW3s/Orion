@@ -39,6 +39,7 @@ Requests flow one way: **controller → service → (repository | engine | acces
 | File | Job | Knows about HTTP? | Knows about the ORM? |
 |---|---|---|---|
 | `views.py` | Parse request → call one service method → return JSON | yes | no |
+| `dashboard_service.py` | User Story 2: status tiles, the newest status changes and per-assignee cards | **no** | **no** (repository) |
 | `standup.py` | Standup window, working days, value-at-a-moment, timeline grouping (pure date math) | no | no |
 | `standup_service.py` | Builds every section of the standup page from one snapshot | **no** | **no** (repository) |
 | `serializers.py` | JSON shape validation | yes | read-only |
@@ -99,8 +100,12 @@ Requests flow one way: **controller → service → (repository | engine | acces
 
 **Story 2: update status from the schedule view**
 `PATCH /api/tasks/{id}/status/` → `views.TaskStatusView.patch` → `TaskService.update_status`
-1. Check membership; skip if the status didn't actually change.
-2. Save the status.
+(also `POST /tasks/{id}/status/` from the status dashboard, and the schedule's "Update a task" form)
+1. Check membership, and since User Story 2 (Sprint 4) that the user is the task's assignee,
+   a project manager or an admin (`update_any_status`); otherwise `NotAllowed` (403).
+2. In one transaction: lock the task row, re-read its status, skip if it didn't change, save it,
+   and write a `TaskEvent` (old and new status, who, when). This is the only code that changes a
+   status; the admin site shows it read-only, so no change can skip the log.
 3. After commit: publish `task.status_changed`. Every member with `ws/projects/{id}/`
    open receives it immediately; outsiders can't connect (closed with code 4403).
 
@@ -254,7 +259,28 @@ every due date the engine moves (`rescheduled`, old and new date). Nothing was b
 fills it (vanilla JS, no libraries, no `innerHTML`). It polls every 60 seconds rather than using the
 WebSocket, so a long-open standup screen stays current even after reconnects.
 
-## 10. Design principles applied
+## 10. User Story 2: project status dashboard
+
+> *Project managers and administrators see a project's status at a glance: counts by status,
+> what's overdue, percent complete, the latest status changes and each assignee's load.*
+
+**No new table.** The handoff proposed a `TaskStatusChange` model, but the standup story's activity
+log (`TaskEvent`, §9) already records every status change with the task, old and new status, the
+user and the time. The dashboard reads the newest `in_progress` / `done` / `reopened` events.
+
+**Flow:** `GET /projects/{id}/dashboard/` → `pages.project_dashboard` → `StatusDashboardService.dashboard`
+1. Clients are redirected to `/dashboard/`. Other roles need `view_status_dashboard` (project managers
+   and admins), else 403. Unknown project: 404. Not a member: 403, like every team page.
+2. One query for the tasks, one for the 10 newest status changes. Tiles: counts by status, Overdue
+   (`scheduled_end` before today and not Complete), percent complete = round(Complete × 100 ÷ total),
+   0 for an empty project. Cards: one per assignee by name, then Unassigned.
+
+**Changing a status:** `POST /tasks/{id}/status/` → `pages.update_task_status` → `TaskService.update_status`
+(see Story 2 above): an unknown status is 400 and a user who isn't the assignee, a project manager
+or an admin is 403; in both cases nothing changes and nothing is logged. Reassigning follows the
+same rule, so a team member can't take someone else's task and then change its status.
+
+## 11. Design principles applied
 
 * **High cohesion:** each module and file has one responsibility (tables in §2).
 * **Low coupling:** one-way dependencies, data coupling to the engine, constructor-supplied collaborators, an interface for events.

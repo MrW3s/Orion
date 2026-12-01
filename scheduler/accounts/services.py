@@ -48,7 +48,9 @@ FEATURES = {
     "view_gantt": "View the Gantt chart",
     "report_gantt": "Report a Gantt chart that looks wrong",
     "add_task": "Add tasks and edit dependencies",
-    "update_status": "Update task status",
+    "update_status": "Update the status of your own tasks",
+    "update_any_status": "Update the status of anyone's task",
+    "view_status_dashboard": "Project status dashboard",
     "create_projects": "Create projects",
     "view_risk": "Dependency graph and critical path",
     "review_gantt_reports": "Read and resolve Gantt chart reports",
@@ -64,8 +66,9 @@ _GANTT = {"view_gantt", "report_gantt"}
 ROLE_FEATURES = {
     Role.TEAM_MEMBER: {"view_schedule", "add_task", "update_status"} | _GANTT,
     # Project managers act as the scrum master: Gantt chart reports go to them.
-    Role.PROJECT_MANAGER: {"view_schedule", "add_task", "update_status", "create_projects",
-                           "view_risk", "review_gantt_reports", "view_employees"} | _GANTT,
+    Role.PROJECT_MANAGER: {"view_schedule", "add_task", "update_status", "update_any_status",
+                           "create_projects", "view_risk", "review_gantt_reports", "view_employees",
+                           "view_status_dashboard"} | _GANTT,
     Role.ADMIN: set(FEATURES) - {"client_dashboard"},  # admins use the team's pages
     # No "view_schedule": the team's pages stay closed. Clients see their own
     # project's Gantt chart on their dashboard, without assignees.
