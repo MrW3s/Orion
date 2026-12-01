@@ -14,8 +14,11 @@ from django.urls import reverse
 from .models import Profile, Role
 
 APP_DIR = Path(settings.BASE_DIR)
+# Our templates only: skip installed packages (a virtualenv inside scheduler/,
+# node_modules) and collectstatic output.
+_NOT_OURS = {"node_modules", "staticfiles", "site-packages"}
 TEMPLATES = [p for p in APP_DIR.rglob("*/templates/**/*.html")
-             if "node_modules" not in p.parts and "staticfiles" not in p.parts]
+             if not _NOT_OURS & set(p.parts)]
 CSS = APP_DIR / "accounts" / "static" / "accounts" / "orion.css"
 
 
