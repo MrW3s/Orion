@@ -5,6 +5,7 @@
 {% block content %}
 <div class="card narrow">
   <h1>Log in to Orion</h1>
+  <p class="muted">Schedules, task dependencies and standups for your team.</p>
   {% if form.errors %}
     <div class="msg msg-error">Wrong username or password.</div>
   {% endif %}
@@ -17,7 +18,7 @@
       <input type="password" name="password" autocomplete="current-password" required>
     </label>
     <input type="hidden" name="next" value="{{ next }}">
-    <button>Log in</button>
+    <button class="btn-block">Log in</button>
   </form>
 </div>
 {% endblock %}

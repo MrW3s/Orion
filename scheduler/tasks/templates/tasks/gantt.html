@@ -24,7 +24,7 @@
       <td>{{ report.message|linebreaksbr }}</td>
       <td>
         <form method="post" action="{% url 'resolve-gantt-report' project.pk report.pk %}">
-          {% csrf_token %}<button>Mark resolved</button>
+          {% csrf_token %}<button class="secondary">Mark resolved</button>
         </form>
       </td>
     </tr>

@@ -1,0 +1,228 @@
+/* Orion design system (v4).
+ *
+ * Every color in the app is a token defined here, once for the light theme
+ * and once for the dark theme. Templates and other stylesheets use var(--…)
+ * only; a test fails if a template hard-codes a hex color.
+ *
+ * Color rule 60/30/10: tinted background (60), surfaces (30), teal accent (10).
+ * The accent is reserved for the primary button, the current nav item,
+ * the critical path and focus rings.
+ */
+
+/* ---------- Tokens: light (default) ---------- */
+:root, html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f6f5;            /* gray tinted toward the teal accent */
+  --surface: #ffffff;
+  --surface-2: #e9efee;     /* quiet fills: tiles, idle cards, table hover */
+  --border: #d3dddb;
+  --border-strong: #b9c7c4;
+  --text: #142120;
+  --muted: #536462;
+
+  --accent: #0f766e;
+  --accent-hover: #0b5f58;
+  --accent-soft: #dcf1ee;
+  --accent-text: #0b5f58;
+  --on-accent: #ffffff;
+
+  --ok-bg: #e2f3e7;      --ok-text: #17663a;
+  --warn-bg: #fcefd2;    --warn-text: #774c00;
+  --err-bg: #fbe5e2;     --err-text: #a8261b;
+  --blocked-bg: #fce6d8; --blocked-text: #8a370c;
+  --neutral-bg: #e4ebe9; --neutral-text: #475856;
+
+  --bar-todo: #b4c2bf;
+  --bar-progress: #e0a01c;
+  --bar-done: #2e9655;
+
+  --kind-created: #2f62a8;  --kind-in_progress: #a8700f; --kind-done: #1d7a43;
+  --kind-blocked: #b3281c;  --kind-unblocked: #0e7490;   --kind-reassigned: #6d4bb8;
+  --kind-reopened: #5e6e6c; --kind-mixed: #22302e;       --on-kind: #ffffff;
+
+  --shadow-pop: 0 6px 20px rgb(20 33 32 / 0.12);
+}
+
+/* ---------- Tokens: dark ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1514;
+  --surface: #141d1c;
+  --surface-2: #1a2524;
+  --border: #263331;
+  --border-strong: #35453f;
+  --text: #e2eae8;
+  --muted: #95a6a3;
+
+  --accent: #2bb7a6;
+  --accent-hover: #47c8b8;
+  --accent-soft: #11302c;
+  --accent-text: #62d4c5;
+  --on-accent: #062320;
+
+  --ok-bg: #12301f;      --ok-text: #74d498;
+  --warn-bg: #33270c;    --warn-text: #f0c35e;
+  --err-bg: #3a1714;     --err-text: #f68f84;
+  --blocked-bg: #3a2111; --blocked-text: #f4a671;
+  --neutral-bg: #1f2a29; --neutral-text: #aebdba;
+
+  --bar-todo: #4b5c59;
+  --bar-progress: #c98e14;
+  --bar-done: #2f9a58;
+
+  --kind-created: #5b8fd6;  --kind-in_progress: #d49a2a; --kind-done: #3fae69;
+  --kind-blocked: #e2584b;  --kind-unblocked: #2aa7c4;   --kind-reassigned: #9a7be0;
+  --kind-reopened: #7f908d; --kind-mixed: #c9d5d2;       --on-kind: #0b1211;
+
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* ---------- Scale ---------- */
+:root {
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --t-sm: 13px; --t-body: 15px; --t-h2: 17px; --t-h1: 26px; --t-big: 28px;
+  --r-ctl: 6px; --r-card: 10px;
+  --fast: 120ms;          /* hover / press feedback (well under 300 ms) */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; font: var(--t-body)/1.55 var(--font); background: var(--bg); color: var(--text);
+       -webkit-font-smoothing: antialiased; }
+a { color: var(--accent-text); text-underline-offset: 2px; }
+a:hover { color: var(--accent-hover); }
+h1 { font-size: var(--t-h1); line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; margin: 0 0 var(--s4); }
+h2 { font-size: var(--t-h2); line-height: 1.3; font-weight: 620; margin: 0 0 var(--s3); }
+h3 { font-size: var(--t-body); font-weight: 620; }
+p { margin: 0 0 var(--s3); }
+.muted { color: var(--muted); }
+.small { font-size: var(--t-sm); }
+table, .tile .count, .num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Header ---------- */
+.site-header { position: sticky; top: 0; z-index: 10; background: var(--surface);
+               border-bottom: 1px solid var(--border); }
+.site-header .bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s4);
+                    max-width: 1280px; margin: 0 auto; padding: var(--s2) var(--s5); min-height: 56px; }
+.brand { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text); text-decoration: none;
+         font-weight: 700; letter-spacing: 0.01em; margin-right: var(--s3); }
+.brand:hover { color: var(--text); }
+.brand svg { color: var(--accent); }
+.nav { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.nav a, .header-actions a, .header-actions .icon-btn, .header-actions button.link {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--r-ctl);
+  color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 520;
+  transition: background-color var(--fast) ease-out, color var(--fast) ease-out; }
+.nav a:hover, .header-actions a:hover, .header-actions .icon-btn:hover, .header-actions button.link:hover {
+  background: var(--surface-2); color: var(--text); }
+.nav a[aria-current="page"] { color: var(--accent-text); background: var(--accent-soft); }
+.nav svg, .header-actions svg { flex: none; }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: var(--s1); }
+.header-actions form { margin: 0; }
+.header-actions .who { color: var(--text); font-size: 14px; font-weight: 600; padding: 0 var(--s2); }
+.icon-btn { background: none; border: 0; cursor: pointer; font: inherit; }
+.theme-toggle .icon-moon { display: none; }
+html[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
+html[data-theme="dark"] .theme-toggle .icon-moon { display: inline; }
+@media (max-width: 720px) {
+  .site-header .bar { padding: var(--s2) var(--s4); }
+  .nav a span, .header-actions .label { display: none; }   /* icons keep their aria-labels */
+}
+
+/* ---------- Layout ---------- */
+main { max-width: 860px; margin: var(--s6) auto; padding: 0 var(--s4); }
+.page-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s4); }
+.page-head h1 { margin: 0 auto 0 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+        padding: var(--s5); margin-bottom: var(--s5); }
+.card > :last-child { margin-bottom: 0; }
+.narrow { max-width: 400px; margin: 64px auto; }
+.section-gap { margin-top: var(--s5); }
+.empty-state { text-align: center; padding: var(--s5) 0; }
+.table-wrap { overflow-x: auto; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } .card { padding: var(--s4); } }
+
+/* ---------- Tables ---------- */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px var(--s2); border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: var(--t-sm); color: var(--muted); font-weight: 600; }
+tr:last-child > td { border-bottom: 0; }
+tbody tr:hover > td, table tr:not(:first-child):hover > td { background: var(--surface-2); }
+td.check, th.check { text-align: center; }
+.nowrap { white-space: nowrap; }
+
+/* ---------- Forms ---------- */
+label { display: block; margin-bottom: var(--s3); font-weight: 600; font-size: 14px; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--surface);
+  padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
+  transition: border-color var(--fast) ease-out; }
+input:hover, select:hover, textarea:hover { border-color: var(--muted); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+label input, label select { display: block; width: 100%; margin-top: var(--s1); font-weight: 400; }
+.field { margin-bottom: 14px; }
+.field > label { margin-bottom: var(--s1); }
+.field input, .field select, .field textarea { width: 100%; }
+.checks div label { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s1); font-weight: 400; }
+.checks input[type=checkbox] { width: auto; margin: 0; accent-color: var(--accent); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+.errorlist { list-style: none; margin: var(--s1) 0 0; padding: 0; color: var(--err-text); font-size: var(--t-sm); }
+form.inline { display: flex; gap: var(--s2); margin: 0; align-items: center; }
+.filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 0 var(--s3); align-items: end; }
+.filters .actions { display: flex; gap: var(--s3); align-items: center; margin-bottom: 14px; }
+@media (max-width: 720px) { .filters { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- Buttons ----------
+ * Primary (filled teal): one per form. Secondary: neutral. Link: text only. */
+button, a.button { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: inherit; font-weight: 600; font-size: 14px; line-height: 1.2; cursor: pointer; text-decoration: none;
+  padding: 9px 16px; border: 1px solid transparent; border-radius: var(--r-ctl);
+  background: var(--accent); color: var(--on-accent);
+  transition: background-color var(--fast) ease-out, border-color var(--fast) ease-out, transform 80ms ease-out; }
+button:hover, a.button:hover { background: var(--accent-hover); color: var(--on-accent); }
+button:active, a.button:active { transform: scale(0.98); }
+button:disabled { opacity: 0.5; cursor: default; transform: none; }
+a.button.secondary, button.secondary, .secondary-btn {
+  background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+a.button.secondary:hover, button.secondary:hover, .secondary-btn:hover { background: var(--surface-2); color: var(--text); }
+.secondary-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+button.link { background: none; border: 0; padding: 0; color: var(--accent-text); font-weight: 520; }
+button.link:hover { background: none; color: var(--accent-hover); text-decoration: underline; }
+.btn-block { width: 100%; }
+
+/* ---------- Messages ---------- */
+.msg { padding: 10px 14px; border-radius: var(--r-ctl); margin-bottom: var(--s4); border: 1px solid transparent; }
+.msg-success { background: var(--ok-bg); color: var(--ok-text); }
+.msg-error { background: var(--err-bg); color: var(--err-text); }
+.msg a { color: inherit; font-weight: 600; }
+
+/* ---------- Labels: status, roles, availability ----------
+ * Each one shows its text as well as its color (never color alone). */
+.badge, .status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: var(--t-sm);
+                  font-weight: 600; white-space: nowrap; line-height: 1.6; }
+.badge { background: var(--accent-soft); color: var(--accent-text); }
+.status-todo { background: var(--neutral-bg); color: var(--neutral-text); }
+.status-in_progress { background: var(--warn-bg); color: var(--warn-text); }
+.status-complete { background: var(--ok-bg); color: var(--ok-text); }
+.status-critical { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
+.status-bug { background: var(--err-bg); color: var(--err-text); }
+.status-blocked { background: var(--blocked-bg); color: var(--blocked-text); }
+.avail-available { background: var(--ok-bg); color: var(--ok-text); }
+.avail-limited { background: var(--warn-bg); color: var(--warn-text); }
+.avail-unavailable { background: var(--neutral-bg); color: var(--neutral-text); }
+
+/* ---------- Progress ---------- */
+.progress { height: 8px; margin: var(--s1) 0 var(--s2); border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress > div { height: 100%; background: var(--accent); }
+
+.note { padding: 10px 0; border-bottom: 1px solid var(--border); white-space: pre-line; }
+.note:last-child { border-bottom: 0; }
+
+/* ---------- Motion: respect the system setting ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
