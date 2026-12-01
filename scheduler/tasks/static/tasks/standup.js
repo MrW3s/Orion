@@ -104,14 +104,14 @@
     const shown = filter ? tasks.filter((t) => filter.ids.has(t.id)) : tasks;
     const bar = filter && h("div", { class: "filter-bar" },
       h("span", {}, "Showing ", h("strong", { text: filter.label }), ` (${shown.length})`),
-      h("button", { type: "button", class: "link clear-filter", style: "color: var(--accent)",
+      h("button", { type: "button", class: "link clear-filter",
                     onclick: () => ctx.onClearFilter && ctx.onClearFilter() }, "Show all tasks"));
     if (!shown.length) {
       return fill(container, bar, h("p", { class: "empty", text: `No tasks match “${filter.label}”.` }));
     }
     const rows = shown.map((t) => h("tr", { dataset: { taskId: String(t.id) } },
       h("td", {}, t.title,
-        t.kind === "bug" ? h("span", { class: "status status-critical flag", text: "Bug" }) : null,
+        t.kind === "bug" ? h("span", { class: "status status-bug flag", text: "Bug" }) : null,
         t.blocked ? h("span", { class: "status status-blocked flag", text: "Blocked" }) : null),
       h("td", {}, h("span", { class: `status status-${t.status}`, text: t.status_label })),
       h("td", { text: t.assignee || "—" }),
@@ -267,7 +267,7 @@
       h("table", { class: "task-table critical-path" },
         h("thead", {}, h("tr", {}, ["Task", "Due", "Status"].map((l) => h("th", { scope: "col", text: l })))),
         h("tbody", {}, health.critical_path.map((t) => h("tr", { class: t.slipped ? "slipped" : null },
-          h("td", {}, t.title, t.slipped ? h("span", { class: "status status-critical flag", text: "Slipped" }) : null),
+          h("td", {}, t.title, t.slipped ? h("span", { class: "status status-bug flag", text: "Slipped" }) : null),
           h("td", { text: fmt.day(t.due) }),
           h("td", { text: STATUS_LABEL[t.status] || t.status }))))),
       h("h3", { text: "Slipped in this window" }),

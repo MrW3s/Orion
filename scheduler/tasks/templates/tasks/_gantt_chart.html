@@ -37,11 +37,11 @@ rows (clients.services.ClientTask) carry nothing more, so assignees can't leak.
     </div>
   </div>
   <div class="gantt-legend">
-    <span style="--c: #b8c3d6">Not started</span>
-    <span style="--c: #f0b429">In progress</span>
-    <span style="--c: #3fa45a">Complete</span>
-    {% if chart.today_left %}<span style="--c: var(--err-text)">Today</span>{% endif %}
-    {% if show_risk %}<span class="crit" style="--c: #b8c3d6">Red outline: critical (delays the project if it slips)</span>{% endif %}
+    <span class="lg-todo">Not started</span>
+    <span class="lg-progress">In progress</span>
+    <span class="lg-done">Complete</span>
+    {% if chart.today_left %}<span class="lg-today">Today</span>{% endif %}
+    {% if show_risk %}<span class="crit lg-todo">Teal outline: critical (delays the project if it slips)</span>{% endif %}
   </div>
   {% for task in chart.unscheduled %}
     {% if forloop.first %}<p class="small muted">Not on the chart yet (no dates):{% endif %}

@@ -5,3 +5,4 @@ node_modules
 db.sqlite3
 db.sqlite3.bak-before-0005
 .git
+staticfiles

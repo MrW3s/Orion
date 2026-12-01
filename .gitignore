@@ -16,3 +16,4 @@ venv/
 
 # Node (frontend component tests)
 node_modules/
+scheduler/staticfiles/

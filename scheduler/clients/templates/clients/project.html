@@ -64,7 +64,7 @@
   </form>
 
   {% if progress.notes %}
-  <h2 style="margin-top: 20px">Notes you've left</h2>
+  <h2 class="section-gap">Notes you've left</h2>
   {% for note in progress.notes %}
     <div class="note">{{ note.text }}<div class="small muted">{{ note.created_at|date:"M j, Y, g:i A" }}</div></div>
   {% endfor %}

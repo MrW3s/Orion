@@ -1,6 +1,7 @@
 {% extends "accounts/base.html" %}
 
 {% block title %}{{ project.name }} · Orion{% endblock %}
+{% block main_width %}1100px{% endblock %}
 
 {% block content %}
 <div class="page-head">
@@ -19,6 +20,7 @@
 <div class="card" id="schedule">
   <h2>Schedule</h2>
   {% if tasks %}
+  <div class="table-wrap">
   <table>
     <tr>
       <th>Task</th><th>Status</th><th>Assignee</th><th>Start</th><th>End</th><th>Days</th><th>Depends on</th>
@@ -28,25 +30,25 @@
     <tr>
       <td>
         {{ task.title }}
-        {% if task.kind == "bug" %}<span class="status status-critical">Bug</span>{% endif %}
+        {% if task.kind == "bug" %}<span class="status status-bug">Bug</span>{% endif %}
         {% if task.is_blocked %}<span class="status status-blocked" title="{{ task.blocked_reason }}">Blocked</span>{% endif %}
         {% if task.description %}<div class="small muted">{{ task.description }}</div>{% endif %}
       </td>
       <td><span class="status status-{{ task.status }}">{{ task.get_status_display }}</span></td>
       <td>{{ task.assignee.username|default:"&mdash;" }}</td>
       <td>
-        {{ task.scheduled_start|date:"M j" }}
+        <span class="nowrap">{{ task.scheduled_start|date:"M j" }}</span>
         {% if task.moved_by_dependencies %}
           <div class="small muted">planned {{ task.planned_start|date:"M j" }}, moved to wait for its dependencies</div>
         {% endif %}
       </td>
-      <td>{{ task.scheduled_end|date:"M j" }}</td>
+      <td class="nowrap">{{ task.scheduled_end|date:"M j" }}</td>
       <td>{{ task.duration_days }}</td>
       <td>
         {% for dep in task.depends_on.all %}{{ dep.title }}{% if not forloop.last %}, {% endif %}{% empty %}&mdash;{% endfor %}
       </td>
       {% if show_risk %}
-      <td>
+      <td class="nowrap">
         {% if task.is_critical %}
           <span class="status status-critical" title="Any delay to this task delays the project">Critical</span>
         {% elif task.slack_days is None %}
@@ -59,6 +61,7 @@
     </tr>
     {% endfor %}
   </table>
+  </div>
   {% else %}
   <p class="muted">No tasks yet. Add the first one below.</p>
   {% endif %}
