@@ -1,0 +1,217 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}AI insights · {{ project.name }} · Orion{% endblock %}
+{% block main_width %}1100px{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>AI insights: {{ project.name }}</h1>
+  {% if can_plan %}
+  <a class="button secondary" href="{% url 'plan-from-brief' project.pk %}">Plan from a brief</a>
+  {% if project.owner %}<a class="button secondary" href="{% url 'client-update' project.pk %}">Client update</a>{% endif %}
+  {% endif %}
+  <a class="button secondary" href="{% url 'project-schedule' project.pk %}">Back to schedule</a>
+</div>
+<p class="muted">
+  {% if model.ready %}AI model: <span class="badge">{{ model.label }}</span>{% if model.source == "server" %} <span class="small">(this server's default)</span>{% endif %}
+  {% else %}No AI model connected, so you'll see Orion's own ranking. <a href="{% url 'settings' %}#ai">Connect one in Settings</a>.{% endif %}
+</p>
+
+{% if can_plan %}
+<div class="card" id="warnings">
+  <h2>Early warnings</h2>
+  {% if warnings.data %}
+  <p class="muted small">Tasks that are overdue, blocked or haven't started on time. "Pushes project end" comes from re-running Orion's scheduling engine with that one task finishing late, so slack and dependencies count.</p>
+  {% if warnings.summary_end and warnings.summary_end.1 and warnings.summary_end.0 and warnings.summary_end.1 > warnings.summary_end.0 %}
+  <p><strong>If all of these happen, the project ends {{ warnings.summary_end.1|date:"M j" }} instead of {{ warnings.summary_end.0|date:"M j" }}.</strong></p>
+  {% endif %}
+  {% if warnings.ai_used %}
+    <div class="ai-note">{{ warnings.summary }}{% if warnings.actions %}<ul>{% for a in warnings.actions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}</div>
+  {% elif explained_slips and warnings.ai_note %}<p class="small muted">{{ warnings.ai_note }}</p>{% endif %}
+  <div class="table-wrap">
+  <table>
+    <tr><th>Task</th><th>Problem</th><th>Likely done</th><th>Pushes project end</th><th>Waiting on it</th><th>Could help</th></tr>
+    {% for w in warnings.data %}
+    <tr>
+      <td>{{ w.task.title }}{% if w.task.is_critical %} <span class="status status-critical">Critical</span>{% endif %}
+        <div class="small muted">{{ w.task.assignee.username|default:"unassigned" }}</div></td>
+      <td><span class="status {% if w.why == 'blocked' %}status-blocked{% else %}verdict-out{% endif %}">{{ w.why_label }}</span>
+        <div class="small muted">{{ w.detail }}</div></td>
+      <td class="nowrap">{{ w.new_end|date:"M j" }}{% if w.delay_days %} <span class="small muted">+{{ w.delay_days }}d</span>{% endif %}</td>
+      <td>{% if w.project_delay_days %}<strong>{{ w.project_delay_days }} day{{ w.project_delay_days|pluralize }}</strong>{% else %}<span class="muted">No, it has slack</span>{% endif %}</td>
+      <td class="small">{{ w.downstream|join:", "|default:"&mdash;" }}</td>
+      <td class="small">{{ w.helpers|join:", "|default:"&mdash;" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% if model.ready and not warnings.ai_used %}<p class="section-gap"><a class="button secondary" href="?explain_slips=1#warnings">What should we do? (AI)</a></p>{% endif %}
+  {% else %}
+  <p class="muted">Nothing is late or blocked. Every open task can still finish on its scheduled date.</p>
+  {% endif %}
+</div>
+
+{% with r=scope.data %}
+<div class="card" id="scope">
+  <div class="page-head">
+    <h2>Scope check</h2>
+    <span class="status verdict-{{ r.verdict }}">{{ r.verdict_label }}</span>
+  </div>
+  <p class="muted small">Is the work left in this project within scope for the team's current pace? Pace is the task-days each person finished a week over the last 6 weeks, adjusted for their availability.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Work left</div><div class="value">{{ r.remaining|floatformat:"-1" }}</div><div class="small muted">task-days</div></div>
+    <div class="stat"><div class="label">Team pace here</div><div class="value">{{ r.weekly_capacity|floatformat:1 }}</div><div class="small muted">task-days a week</div></div>
+    <div class="stat"><div class="label">Done at this pace</div><div class="value">{{ r.projected_end|date:"M j"|default:"&mdash;" }}</div><div class="small muted">{% if r.plan_end %}plan ends {{ r.plan_end|date:"M j" }}{% else %}no tasks scheduled{% endif %}</div></div>
+    <div class="stat"><div class="label">{% if r.target_source == "deadline" %}Deadline{% else %}Target (planned end){% endif %}</div><div class="value">{{ r.target_end|date:"M j"|default:"&mdash;" }}</div>
+      <div class="small muted">{% if r.days_to_spare is not None %}{% if r.days_to_spare >= 0 %}{{ r.days_to_spare }} day{{ r.days_to_spare|pluralize }} to spare{% else %}{{ r.days_to_spare|stringformat:"d"|slice:"1:" }} day{{ r.days_to_spare|pluralize }} late{% endif %}{% endif %}</div></div>
+  </div>
+
+  {% if scope.ai_used %}
+    <div class="ai-note">
+      {{ scope.summary }}
+      {% if scope.actions %}<ul>{% for a in scope.actions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+  {% elif explained and scope.ai_note %}
+    <p class="small muted">{{ scope.ai_note }}</p>
+  {% endif %}
+
+  {% if r.bottlenecks %}
+  <h3>Bottlenecks</h3>
+  <ul>{% for b in r.bottlenecks %}<li><strong>{{ b.username }}</strong>: {{ b.open_task_days }} task-days here, {{ b.why }}.</li>{% endfor %}</ul>
+  {% endif %}
+  {% if r.notes %}<ul class="small muted">{% for n in r.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+
+  <div class="table-wrap">
+  <table>
+    <tr><th>Person</th><th>Availability</th><th>Pace</th><th>Open here</th><th>Open everywhere</th><th>Weeks of work</th></tr>
+    {% for m in r.members %}
+    <tr>
+      <td>{{ m.username }}</td>
+      <td><span class="status avail-{{ m.availability }}">{{ m.availability|capfirst }}</span></td>
+      <td class="nowrap">{{ m.pace|floatformat:1 }} / wk{% if m.pace_source == "default" %} <span class="small muted">default</span>{% endif %}</td>
+      <td>{{ m.open_days_here|floatformat:"-1" }}</td>
+      <td>{{ m.open_days|floatformat:"-1" }}</td>
+      <td>{{ m.weeks_of_work|floatformat:1|default:"&mdash;" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+
+  <div class="row-actions section-gap">
+    <form method="post" action="{% url 'insights-deadline' project.pk %}" class="inline">
+      {% csrf_token %}
+      <label for="{{ deadline_form.deadline.id_for_label }}" class="sr-only">Deadline</label>
+      {{ deadline_form.deadline }}
+      <button class="secondary">{% if project.deadline %}Change deadline{% else %}Set deadline{% endif %}</button>
+    </form>
+    {% if model.ready and r.verdict != "done" %}
+      <a class="button secondary" href="?explain=1#scope">Explain with AI</a>
+    {% endif %}
+  </div>
+</div>
+{% endwith %}
+
+<div class="card" id="estimates">
+  <h2>Estimate accuracy</h2>
+  <p class="muted small">How long each person's finished tasks really took (first "In progress" to "Complete") compared with the estimate, over the last 90 days. Once someone has 3 finished tasks, the scope check and early warnings scale their remaining work by this.</p>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Person</th><th>Finished tasks</th><th>Estimated</th><th>Took</th><th>Result</th><th>Biggest misses</th></tr>
+    {% for e in accuracy %}
+    <tr>
+      <td>{{ e.username }}</td>
+      <td>{{ e.samples }}</td>
+      <td>{{ e.planned }} d</td>
+      <td>{{ e.actual }} d</td>
+      <td>{% if e.trusted %}<span class="status {% if e.ratio > 1.15 %}verdict-tight{% else %}verdict-within{% endif %}">{{ e.summary }}</span>{% else %}<span class="small muted">{{ e.summary }}</span>{% endif %}</td>
+      <td class="small">{% for title, planned, actual in e.worst %}{{ title }} ({{ planned }}d est., took {{ actual }}d){% if not forloop.last %}; {% endif %}{% empty %}&mdash;{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+
+<div class="card" id="staffing">
+  <h2>Who should do it?</h2>
+  <p class="muted small">Pick a task to see who fits best: similar work they've finished, how much open work they have, and their availability.</p>
+  {% if open_tasks %}
+  <form method="get" action="#staffing" class="inline">
+    <label for="pick-task" class="sr-only">Task</label>
+    <select id="pick-task" name="task">
+      {% for t in open_tasks %}<option value="{{ t.pk }}"{% if t.pk == picked_task %} selected{% endif %}>{{ t.title }}{% if t.assignee %} ({{ t.assignee.username }}){% else %} (unassigned){% endif %}</option>{% endfor %}
+    </select>
+    <button class="secondary">Suggest people</button>
+  </form>
+  {% else %}
+  <p class="muted">Every task is complete.</p>
+  {% endif %}
+
+  {% if staffing %}
+  {% with task=staffing.data.task %}
+  <h3 class="section-gap">{{ task.title }}</h3>
+  {% if staffing.ai_used %}{% if staffing.summary %}<div class="ai-note">{{ staffing.summary }}</div>{% endif %}
+  {% elif staffing.ai_note %}<p class="small muted">{{ staffing.ai_note }}</p>{% endif %}
+  <div class="table-wrap">
+  <table>
+    <tr><th>Person</th><th>Fit</th><th>Why</th><th></th></tr>
+    {% for c in staffing.data.candidates %}
+    <tr>
+      <td>{{ c.load.username }}{% if task.assignee_id == c.user.pk %} <span class="small muted">current</span>{% endif %}</td>
+      <td>{% if c.excluded %}<span class="status avail-unavailable">Unavailable</span>{% else %}{{ c.score }}{% endif %}</td>
+      <td>
+        {% if c.ai_reason %}<div>{{ c.ai_reason }}</div>{% endif %}
+        <div class="small muted">{{ c.reasons|join:", "|capfirst }}{% if c.similar %}: {{ c.similar|join:", " }}{% endif %}</div>
+      </td>
+      <td>
+        {% if not c.excluded and task.assignee_id != c.user.pk %}
+        <form method="post" action="{% url 'insights-assign' project.pk %}">
+          {% csrf_token %}<input type="hidden" name="task_id" value="{{ task.pk }}"><input type="hidden" name="user_id" value="{{ c.user.pk }}">
+          <button class="{% if not forloop.first %}secondary{% endif %}">Assign</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endwith %}
+  {% endif %}
+</div>
+{% endif %}
+
+{% if can_deps %}
+<div class="card" id="dependencies">
+  <h2>Missing dependencies</h2>
+  <p class="muted small">Tasks that probably can't start until another one is done but don't wait for it yet. Nothing here would create a loop or repeats a dependency you already have.</p>
+  {% if deps %}
+    {% if deps.ai_note %}<p class="small muted">{{ deps.ai_note }}</p>{% endif %}
+    {% if deps.data %}
+    <div class="table-wrap">
+    <table>
+      <tr><th>Task</th><th>Should wait for</th><th>Why</th><th></th></tr>
+      {% for s in deps.data %}
+      <tr>
+        <td>{{ s.task.title }}</td>
+        <td>{{ s.depends_on.title }}</td>
+        <td><span class="status source-{{ s.source }}">{% if s.source == "ai" %}AI{% else %}Pattern{% endif %}</span> <span class="small">{{ s.reason }}</span></td>
+        <td>
+          <form method="post" action="{% url 'insights-dependency' project.pk %}">
+            {% csrf_token %}<input type="hidden" name="task_id" value="{{ s.task.pk }}"><input type="hidden" name="depends_on_id" value="{{ s.depends_on.pk }}">
+            {% if not use_ai %}<input type="hidden" name="ai" value="0">{% endif %}
+            <button class="secondary">Add</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    {% else %}
+    <p class="muted">No missing dependencies found.</p>
+    {% endif %}
+  {% else %}
+    <a class="button secondary" href="?deps=1#dependencies">Find missing dependencies</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

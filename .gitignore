@@ -17,3 +17,9 @@ venv/
 # Node (frontend component tests)
 node_modules/
 scheduler/staticfiles/
+
+# Orion 5.0: per-install secrets (made on first run) and home-lab settings
+scheduler/secret.key
+.env
+backups/
+demo-data/

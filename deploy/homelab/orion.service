@@ -1,0 +1,27 @@
+# Orion without Docker, as a systemd service on the home lab (Ubuntu/Debian).
+# Install: see deploy/homelab/HOMELAB.md ("Option B").
+[Unit]
+Description=Orion project scheduling
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=orion
+Group=orion
+WorkingDirectory=/opt/orion/scheduler
+EnvironmentFile=/opt/orion/.env
+Environment=ORION_DATA_DIR=/var/lib/orion
+ExecStartPre=/opt/orion/venv/bin/python manage.py migrate --noinput
+ExecStartPre=/opt/orion/venv/bin/python manage.py collectstatic --noinput
+ExecStart=/opt/orion/venv/bin/daphne -b 0.0.0.0 -p 8000 --proxy-headers config.asgi:application
+Restart=on-failure
+RestartSec=5
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/orion /opt/orion/scheduler/staticfiles
+
+[Install]
+WantedBy=multi-user.target

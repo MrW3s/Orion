@@ -22,6 +22,7 @@
         {% endfor %}
       </select>
     </label>
+    {% if can_summarize %}<a class="button secondary" id="summary-link" href="{% url 'standup-summary' project.pk %}?window={{ window }}{% if window == 'custom' %}&amp;from={{ date_from }}&amp;to={{ date_to }}{% endif %}">Write summary</a>{% endif %}
     <a class="button secondary" href="{% url 'project-schedule' project.pk %}">Schedule</a>
   </div>
 
@@ -88,4 +89,12 @@
 
 <script src="{% static 'tasks/standup.js' %}"></script>
 <script>Standup.start(document.getElementById("standup"));</script>
+{% if can_summarize %}
+<script>
+  // The window lives in the page's URL (standup.js keeps it there); use the current one.
+  document.getElementById("summary-link").addEventListener("click", function () {
+    this.href = this.href.split("?")[0] + location.search;
+  });
+</script>
+{% endif %}
 {% endblock %}

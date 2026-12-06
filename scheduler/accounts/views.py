@@ -11,22 +11,26 @@ The rules themselves live in services.py.
     GET/POST /users/<id>/details/  admins only: name, email, department, availability
     GET  /employees/           admins + PMs: search (?q=) and filter the employee list
                                (?role= &department= &availability=)
-    GET/POST /password/        any user: change your own password
+    GET  /settings/            any user: profile, password, and (non-clients) their AI model
+                               and MCP access tokens (the AI sections post to ai/views.py)
+    POST /settings/profile/    your own name and email
+    POST /settings/password/   change your own password (GET goes to the settings page)
 """
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import PasswordChangeView
-from django.contrib.messages.views import SuccessMessageMixin
+from django.conf import settings as django_settings
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from common.errors import DomainError, NotAllowed, NotAnAdmin
 
-from .forms import EmployeeDetailsForm, NewUserForm
+from .forms import EmployeeDetailsForm, NewUserForm, ProfileForm
 from .models import Availability, Role
-from .services import EMPLOYEE_ROLES, EmployeeDirectory, RoleService
+from .services import EMPLOYEE_ROLES, AccountService, EmployeeDirectory, RoleService
 
 
 @login_required
@@ -38,6 +42,7 @@ def home(request):
         "role": roles.role_of(request.user),
         "features": roles.features_of(request.user),
         "can_create_projects": roles.can(request.user, "create_projects"),
+        "can_plan": roles.can(request.user, "ai_planning"),
     })
 
 
@@ -139,6 +144,71 @@ def employee_details(request, user_id: int):
     return render(request, "accounts/employee_details.html", {"row": row, "form": form})
 
 
-class ChangePasswordView(SuccessMessageMixin, PasswordChangeView):
-    success_url = reverse_lazy("home")
-    success_message = "Your password was changed."
+def render_settings(request, status=200, **overrides):
+    """The settings page. Each section posts to its own URL; when one fails it
+    re-renders this page with its bound form (passed in `overrides`)."""
+    from ai.forms import AIModelForm, TokenForm
+    from ai.services import AISettingsService
+
+    user = request.user
+    ctx = {
+        "profile_form": ProfileForm(initial={"first_name": user.first_name, "last_name": user.last_name,
+                                             "email": user.email}),
+        "password_form": PasswordChangeForm(user),
+        "can_connect_ai": RoleService().can(user, "connect_ai"),
+        "section": request.GET.get("section", ""),
+    }
+    if ctx["can_connect_ai"]:
+        ai = AISettingsService()
+        view = ai.view(user)
+        ctx.update({
+            "ai_model": view,
+            "ai_form": AIModelForm(initial={"provider": view.provider, "model": view.model,
+                                            "base_url": view.base_url}),
+            "token_form": TokenForm(),
+            "tokens": ai.tokens(user),
+            "mcp_url": (getattr(django_settings, "ORION_PUBLIC_URL", "") or
+                        request.build_absolute_uri("/")[:-1]) + reverse("mcp"),
+            "server_model": _server_model_label(),
+        })
+    ctx.update(overrides)
+    return render(request, "accounts/settings.html", ctx, status=status)
+
+
+def _server_model_label() -> str:
+    import os
+    p, m = os.environ.get("ORION_AI_PROVIDER", ""), os.environ.get("ORION_AI_MODEL", "")
+    return f"{p} / {m}" if p and m else ""
+
+
+@login_required
+def settings_page(request):
+    return render_settings(request)
+
+
+@login_required
+@require_POST
+def update_profile(request):
+    form = ProfileForm(request.POST)
+    if form.is_valid():
+        try:
+            AccountService().update_own_details(request.user, **form.cleaned_data)
+        except DomainError as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, "Your profile was saved.")
+            return redirect("settings")
+    return render_settings(request, status=400, profile_form=form, section="profile")
+
+
+@login_required
+def change_password(request):
+    if request.method != "POST":
+        return redirect(reverse("settings") + "#password")
+    form = PasswordChangeForm(request.user, request.POST)
+    if form.is_valid():
+        form.save()
+        update_session_auth_hash(request, form.user)  # stay logged in on this device
+        messages.success(request, "Your password was changed.")
+        return redirect("settings")
+    return render_settings(request, status=400, password_form=form, section="password")

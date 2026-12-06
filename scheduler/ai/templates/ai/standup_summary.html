@@ -1,0 +1,40 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Standup summary · {{ project.name }} · Orion{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Standup summary</h1>
+  <a class="button secondary" href="{% url 'project-standup' project.pk %}">Back to standup</a>
+</div>
+<p class="muted">{{ project.name }}. A short message for the team chat: what's stuck, what moved, who's been quiet.</p>
+
+<div class="card">
+  <form method="get" class="inline">
+    <label for="window" class="sr-only">Window</label>
+    <select id="window" name="window">
+      {% for key, label in windows.items %}<option value="{{ key }}"{% if key == window %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="secondary">Write it again</button>
+  </form>
+
+  <p class="small muted section-gap">
+    {% if advice.ai_used %}Written by your AI model from Orion's standup data.{% else %}{{ advice.ai_note|default:"Orion's own summary." }}{% endif %}
+  </p>
+  <label for="summary-text" class="sr-only">Summary</label>
+  <textarea id="summary-text" class="draft" rows="13">{{ advice.data.text }}</textarea>
+  <div class="row-actions section-gap">
+    <button type="button" id="copy-summary">Copy</button>
+    <span id="copied" class="small muted" aria-live="polite"></span>
+  </div>
+</div>
+
+<script>
+  document.getElementById("copy-summary").addEventListener("click", async function () {
+    const box = document.getElementById("summary-text");
+    try { await navigator.clipboard.writeText(box.value); }
+    catch (e) { box.select(); document.execCommand("copy"); }
+    document.getElementById("copied").textContent = "Copied. Paste it in your team chat.";
+  });
+</script>
+{% endblock %}

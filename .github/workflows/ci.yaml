@@ -30,7 +30,7 @@ jobs:
         run: python manage.py check
 
       - name: Run backend tests
-        run: python manage.py test accounts projects scheduling tasks clients common
+        run: python manage.py test accounts projects scheduling tasks clients common ai
 
   frontend:
     name: Frontend (Node)

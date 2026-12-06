@@ -11,6 +11,15 @@
   · expected to finish {{ progress.expected_end|date:"M j, Y" }}{% endif %}
 </p>
 
+{% if progress.updates %}
+<div class="card" id="updates">
+  <h2>Updates from the team</h2>
+  {% for u in progress.updates %}
+    <div class="note">{{ u.text }}<div class="small muted">{{ u.created_at|date:"M j, Y" }}</div></div>
+  {% endfor %}
+</div>
+{% endif %}
+
 <div class="card">
   <h2>Progress</h2>
   {% if progress.tasks %}

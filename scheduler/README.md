@@ -1,4 +1,7 @@
-# Task Scheduler Backend (Sprint 1)
+# Task Scheduler Backend (Sprint 1, now Orion 5.0)
+
+> **Orion 5.0/5.1:** AI suggestions and assistant features, an MCP server, a settings page and home-lab hosting.
+> See `../docs/V5_CHANGES.md` and `../deploy/homelab/HOMELAB.md`.
 
 Django backend for a project-management tool for small agencies: team members add tasks,
 a dependency-graph engine schedules them, and status changes appear live for the team.
@@ -86,7 +89,15 @@ Open http://127.0.0.1:8000/ and log in.
 | `/users/` | admins only | story 4: change any user's role (team member / project manager / administrator / client), and add new users with a password and role |
 | `/employees/` | admins + project managers | sprint 2 story 3: search employees by name or email, and filter by role, department and availability (`?q=&role=&department=&availability=`). Shows "No employees found" when nothing matches. Clients aren't listed |
 | `/users/<id>/details/` | admins only | set an employee's name, email, department and availability (what `/employees/` searches and filters on) |
-| `/password/` | any user | change your own password |
+| `/settings/` | any user | **v5:** your profile (name, email) and password; team members, PMs and admins also connect their own AI model (provider, model, API key, stored encrypted) and make MCP access tokens. `/password/` redirects here |
+| `/projects/{id}/insights/` | project members | **v5:** AI insights, opened with the **AI insights** button on the schedule. PMs and admins: scope check (is the work left within scope at the team's current pace?), set the deadline, and "Who should do it?" for any open task, with one-click Assign. Everyone on the team: missing dependency suggestions with one-click Add. See `../docs/V5_CHANGES.md` |
+| `/projects/{id}/standup/summary/` | project members (not clients) | **v5.1:** a standup message for the team chat (*Write summary* on the standup page) |
+| `/projects/{id}/plan/` | project managers, admins | **v5.1:** paste a client brief, get draft tasks with durations and dependencies, tick the ones to add |
+| `/projects/{id}/client-update/` | project managers, admins | **v5.1:** a draft progress update for the project's client; edit and post it to their dashboard |
+| `/projects/{id}/describe-task/` | project members (POST) | **v5.1:** "Describe a task" on the schedule fills in the Add task form from a sentence |
+| `/insights/capacity/` | project managers, admins | **v5:** can the team (or chosen people) take on N more task-days by a date without overcommitting? |
+| `/mcp` | MCP clients with a token | **v5:** Orion's MCP server for Claude Desktop, Claude Code and other AI clients. They act as the token's owner with that person's permissions |
+| `/healthz` | anyone | **v5:** health check for Docker / uptime monitors |
 | `/projects/new/` | project managers, admins | create a project and pick its members (you're added automatically; clients can't be members) |
 | `/projects/` | admins only | every project, and which client owns it (pick a user with the Client role, or no owner) |
 | `/dashboard/` | clients | client dashboard: goes straight to your project, or lists them if you own several |

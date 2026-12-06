@@ -65,6 +65,7 @@ class ClientProject:
     tasks: list[ClientTask]
     notes: list[Note]  # the notes this client has left, newest first
     gantt: list[ClientTask] = field(default_factory=list)  # the same tasks, in dependency order
+    updates: list[Note] = field(default_factory=list)  # v5.1: progress updates the team posted
 
     @property
     def complete(self) -> int:
@@ -106,6 +107,7 @@ class ClientDashboardService:
                    for n in ClientNote.objects.filter(project=project, author=user)],
             gantt=[self._client_task(t)
                    for t in self._tasks_service().tasks_in_dependency_order(project.pk)],
+            updates=[Note(u.text, u.created_at) for u in project.client_updates.all()[:10]],
         )
 
     def report_gantt_problem(self, user, project_id: int, message: str) -> GanttReport:

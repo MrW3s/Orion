@@ -1,0 +1,57 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Client update · {{ project.name }} · Orion{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Update for the client</h1>
+  <a class="button secondary" href="{% url 'project-insights' project.pk %}">AI insights</a>
+</div>
+<p class="muted">{{ project.name }}{% if project.owner %} · for {{ project.owner.username }}{% endif %}. A progress note written from the schedule, without team names or internal details. Edit it, then post it to their dashboard.</p>
+
+<div class="card">
+  {% if advice %}
+  <form method="get" class="inline">
+    <label for="days">Covering the last</label>
+    <select id="days" name="days">
+      <option value="7"{% if days == "7" %} selected{% endif %}>7 days</option>
+      <option value="14"{% if days == "14" %} selected{% endif %}>14 days</option>
+      <option value="30"{% if days == "30" %} selected{% endif %}>30 days</option>
+    </select>
+    <button class="secondary">Draft again</button>
+  </form>
+  <p class="small muted section-gap">{% if advice.ai_used %}Drafted by your AI model from the facts below.{% else %}{{ advice.ai_note|default:"Orion's own draft." }}{% endif %}</p>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="field"><label for="{{ form.text.id_for_label }}">{{ form.text.label }}</label>{{ form.text }}{{ form.text.errors }}</div>
+    <button>Post to the client's dashboard</button>
+  </form>
+
+  {% if advice %}
+  <details class="howto section-gap">
+    <summary>What the draft is based on</summary>
+    {% with f=advice.data.facts %}
+    <ul class="small">
+      <li>{{ f.percent_complete }}% complete ({{ f.tasks_complete }} of {{ f.tasks_total }} tasks)</li>
+      <li>Finished recently: {{ f.finished_recently|join:", "|default:"nothing" }}</li>
+      <li>In progress: {{ f.in_progress|join:", "|default:"nothing" }}</li>
+      <li>Expected end: {{ f.expected_end|default:"not scheduled" }}{% if f.deadline %} (deadline {{ f.deadline }}){% endif %}</li>
+      <li>Risks: {% for r in f.risks %}{{ r.task }} could move the end by {{ r.pushes_project_end_by_days }}d{% if not forloop.last %}; {% endif %}{% empty %}none{% endfor %}</li>
+    </ul>
+    {% endwith %}
+  </details>
+  {% endif %}
+</div>
+
+{% if updates %}
+<div class="card">
+  <h2>Posted updates</h2>
+  {% for u in updates %}
+    <div class="note">{{ u.text }}<div class="small muted">{{ u.author.username|default:"Former user" }} · {{ u.created_at|date:"M j, Y, g:i A" }}</div></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

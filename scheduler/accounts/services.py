@@ -58,17 +58,22 @@ FEATURES = {
     "manage_users": "Manage user roles",
     "set_project_owner": "Set which client owns a project",
     "client_dashboard": "Your project's progress, and notes for the team",
+    "ai_dependencies": "AI dependency suggestions",
+    "ai_planning": "AI staffing, scope and capacity checks",
+    "connect_ai": "Connect your own AI model or an MCP client",
 }
 
 # Everyone who can see a Gantt chart can also report that it looks wrong.
 _GANTT = {"view_gantt", "report_gantt"}
 
 ROLE_FEATURES = {
-    Role.TEAM_MEMBER: {"view_schedule", "add_task", "update_status"} | _GANTT,
+    Role.TEAM_MEMBER: {"view_schedule", "add_task", "update_status",
+                       "ai_dependencies", "connect_ai"} | _GANTT,
     # Project managers act as the scrum master: Gantt chart reports go to them.
     Role.PROJECT_MANAGER: {"view_schedule", "add_task", "update_status", "update_any_status",
                            "create_projects", "view_risk", "review_gantt_reports", "view_employees",
-                           "view_status_dashboard"} | _GANTT,
+                           "view_status_dashboard", "ai_dependencies", "ai_planning",
+                           "connect_ai"} | _GANTT,
     Role.ADMIN: set(FEATURES) - {"client_dashboard"},  # admins use the team's pages
     # No "view_schedule": the team's pages stay closed. Clients see their own
     # project's Gantt chart on their dashboard, without assignees.
@@ -290,3 +295,20 @@ class EmployeeDirectory:
         except Profile.DoesNotExist:
             department, availability = "", Availability.AVAILABLE
         return EmployeeRow(user, self.roles.role_of(user), department, availability)
+
+
+class AccountService:
+    """Settings > Profile: a user edits their own name and email (anyone, clients too)."""
+
+    def update_own_details(self, user, first_name: str, last_name: str, email: str):
+        first_name, last_name, email = first_name.strip(), last_name.strip(), email.strip()
+        check_name(first_name, InvalidUser, "First name")
+        check_name(last_name, InvalidUser, "Last name")
+        if email:
+            try:
+                validate_email(email)
+            except ValidationError:
+                raise InvalidUser("Enter a valid email address") from None
+        user.first_name, user.last_name, user.email = first_name, last_name, email
+        user.save(update_fields=["first_name", "last_name", "email"])
+        return user

@@ -35,3 +35,10 @@ class EmployeeDetailsForm(forms.Form):
     email = forms.EmailField(required=False, error_messages={"invalid": "Enter a valid email address."})
     department = forms.CharField(max_length=60, required=False)
     availability = forms.ChoiceField(choices=Availability.choices, initial=Availability.AVAILABLE)
+
+
+class ProfileForm(forms.Form):
+    """Settings > Profile: your own name and email."""
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField(required=False, error_messages={"invalid": "Enter a valid email address."})

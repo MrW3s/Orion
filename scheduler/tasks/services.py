@@ -118,6 +118,12 @@ class TaskService:
         self._access.require_member(user, project_id)
         return self._repo.list_for_project(project_id)
 
+    def get_task(self, user, task_id: int) -> Task:
+        """One task, for a member of its project (AI suggestions, MCP tools)."""
+        task = self._repo.get(task_id)
+        self._access.require_member(user, task.project_id)
+        return task
+
     # ---- Story 1 -----------------------------------------------------
     def add_task(self, user, project_id: int, new: NewTask) -> Task:
         self._access.require_member(user, project_id)
