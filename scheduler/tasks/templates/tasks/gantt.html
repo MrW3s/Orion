@@ -15,13 +15,28 @@
 
 {% if can_review %}
 <div class="card" id="gantt-reports">
-  <h2>Reports about this chart</h2>
+  <div class="page-head">
+    <h2>Reports about this chart</h2>
+    {% if reports and not triage %}<a class="button secondary" href="?triage=1#gantt-reports">Find likely causes</a>{% endif %}
+  </div>
+  {% if triage and triage.ai_note %}<p class="small muted">{{ triage.ai_note }}</p>{% endif %}
   {% for report in reports %}
     {% if forloop.first %}<table><tr><th>From</th><th>When</th><th>What looks wrong</th><th></th></tr>{% endif %}
     <tr>
       <td>{{ report.reporter.username|default:"a former user" }}</td>
       <td class="small">{{ report.created_at|date:"M j, H:i" }}</td>
-      <td>{{ report.message|linebreaksbr }}</td>
+      <td>{{ report.message|linebreaksbr }}
+        {% if triage %}{% with t=triage.data %}{% for rid, found in t.items %}{% if rid == report.pk %}
+          <div class="ai-note small">
+            {% if found.explanation %}<div>{{ found.explanation }}</div>{% endif %}
+            {% for c in found.causes %}
+              <div><strong>{{ c.task.title }}</strong>: {{ c.reasons|join:"; " }}</div>
+            {% empty %}
+              {% if not found.explanation %}<div class="muted">No task stands out. Ask the reporter which task they mean.</div>{% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}{% endfor %}{% endwith %}{% endif %}
+      </td>
       <td>
         <form method="post" action="{% url 'resolve-gantt-report' project.pk report.pk %}">
           {% csrf_token %}<button class="secondary">Mark resolved</button>

@@ -3,12 +3,55 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Where the database and the generated secret key live. On the home lab this is
+# a mounted volume (/data in Docker) so they survive upgrades and rebuilds.
+DATA_DIR = Path(os.environ.get("ORION_DATA_DIR", BASE_DIR))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _secret_key() -> str:
+    """ORION_SECRET_KEY if set; otherwise a random key made once and kept in DATA_DIR.
+    It signs logins and encrypts users' AI API keys, so it must not change between restarts."""
+    if os.environ.get("ORION_SECRET_KEY"):
+        return os.environ["ORION_SECRET_KEY"]
+    path = DATA_DIR / "secret.key"
+    if not path.exists():
+        import secrets
+        path.write_text(secrets.token_urlsafe(50))
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
+    return path.read_text().strip()
+
+
 # Secrets and debug come from the environment (Semgrep/ZAP findings, Sprint 4).
-# The fallback key is only for local development; set ORION_SECRET_KEY elsewhere.
-SECRET_KEY = os.environ.get("ORION_SECRET_KEY", "dev-only-change-me")
+SECRET_KEY = _secret_key()
 # Debug is off unless ORION_DEBUG=1, so error pages never list the URL patterns.
 DEBUG = os.environ.get("ORION_DEBUG") == "1"
-ALLOWED_HOSTS = os.environ.get("ORION_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS = [h.strip() for h in
+                 os.environ.get("ORION_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
+
+# Health checks inside the container/server always come from here.
+ALLOWED_HOSTS += [h for h in ("localhost", "127.0.0.1") if h not in ALLOWED_HOSTS]
+
+# The address people use, e.g. https://homelab.tail1234.ts.net (shown in Settings > MCP
+# access, and trusted for form posts). Its host is allowed automatically.
+ORION_PUBLIC_URL = os.environ.get("ORION_PUBLIC_URL", "").rstrip("/")
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("ORION_CSRF_TRUSTED_ORIGINS", "").split(",")
+                        if o.strip()]
+if ORION_PUBLIC_URL:
+    from urllib.parse import urlparse
+    CSRF_TRUSTED_ORIGINS.append(ORION_PUBLIC_URL)
+    _public_host = urlparse(ORION_PUBLIC_URL).hostname
+    if _public_host and _public_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_public_host)
+
+# Behind a reverse proxy that terminates HTTPS (Caddy, nginx, Tailscale serve/funnel),
+# trust its X-Forwarded-Proto so Django knows the request was HTTPS.
+if os.environ.get("ORION_BEHIND_PROXY") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    USE_X_FORWARDED_HOST = True
 
 INSTALLED_APPS = [
     "daphne",  # ASGI server so `runserver` also serves WebSockets (optional)
@@ -26,6 +69,7 @@ INSTALLED_APPS = [
     "tasks",
     "notifications",
     "clients",
+    "ai",
 ]
 
 MIDDLEWARE = [
@@ -59,7 +103,9 @@ TEMPLATES = [{
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": Path(os.environ.get("ORION_DB_PATH", DATA_DIR / "db.sqlite3")),
+        # Wait for a busy database instead of failing at once (several daphne threads).
+        "OPTIONS": {"timeout": 20},
     }
 }
 
@@ -110,3 +156,11 @@ CSRF_COOKIE_SECURE = _HTTPS
 # in development WhiteNoise uses the finders instead, so skip its warning.
 import warnings  # noqa: E402
 warnings.filterwarnings("ignore", message="No directory at")
+
+# Logs go to stdout so `docker logs orion` / `journalctl -u orion` show them.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": os.environ.get("ORION_LOG_LEVEL", "WARNING")},
+}

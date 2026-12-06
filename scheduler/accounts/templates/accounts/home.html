@@ -23,8 +23,11 @@
   {% empty %}
     <p class="muted">You're not on any projects yet.</p>
   {% endfor %}
-  {% if can_create_projects %}
-    <p><a class="button secondary" href="{% url 'new-project' %}">New project</a></p>
+  {% if can_create_projects or can_plan %}
+    <p class="row-actions">
+      {% if can_create_projects %}<a class="button secondary" href="{% url 'new-project' %}">New project</a>{% endif %}
+      {% if can_plan %}<a class="button secondary" href="{% url 'capacity' %}">Check team capacity</a>{% endif %}
+    </p>
   {% endif %}
 </div>
 {% endblock %}

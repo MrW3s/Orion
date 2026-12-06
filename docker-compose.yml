@@ -1,0 +1,27 @@
+# Orion on the home lab:   cp .env.example .env   (edit it)   then   docker compose up -d --build
+# With a local AI model:   docker compose --profile ollama up -d --build
+#                          docker compose exec ollama ollama pull llama3.1
+services:
+  orion:
+    build: ./scheduler
+    container_name: orion
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${ORION_PORT:-8000}:8000"
+    volumes:
+      - orion-data:/data          # database + secret key: survives rebuilds
+
+  # Optional: a local model for AI suggestions, no API key or cost.
+  # Set ORION_AI_PROVIDER=ollama, ORION_AI_MODEL=llama3.1, ORION_AI_BASE_URL=http://ollama:11434
+  ollama:
+    image: ollama/ollama:latest
+    container_name: orion-ollama
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  orion-data:
+  ollama-models:

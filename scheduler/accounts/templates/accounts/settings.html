@@ -1,0 +1,164 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Settings · Orion{% endblock %}
+{% block main_width %}960px{% endblock %}
+
+{% block content %}
+<h1>Settings</h1>
+
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="Settings sections">
+    <a href="#profile">Profile</a>
+    <a href="#password">Password</a>
+    {% if can_connect_ai %}
+    <a href="#ai">AI model</a>
+    <a href="#mcp">MCP access</a>
+    {% endif %}
+  </nav>
+
+  <div>
+    <section class="card" id="profile">
+      <h2>Profile</h2>
+      <p class="muted small">Signed in as <strong>{{ user.username }}</strong>. Your username can only be changed by an administrator.</p>
+      <form method="post" action="{% url 'settings-profile' %}" novalidate>
+        {% csrf_token %}
+        {{ profile_form.non_field_errors }}
+        <div class="grid2">
+          <div class="field"><label for="{{ profile_form.first_name.id_for_label }}">First name</label>{{ profile_form.first_name }}{{ profile_form.first_name.errors }}</div>
+          <div class="field"><label for="{{ profile_form.last_name.id_for_label }}">Last name</label>{{ profile_form.last_name }}{{ profile_form.last_name.errors }}</div>
+        </div>
+        <div class="field"><label for="{{ profile_form.email.id_for_label }}">Email</label>{{ profile_form.email }}{{ profile_form.email.errors }}</div>
+        <button>Save profile</button>
+      </form>
+    </section>
+
+    <section class="card" id="password">
+      <h2>Password</h2>
+      {% if password_form.errors %}
+        <div class="msg msg-error">Your password wasn't changed. Fix the fields marked below.</div>
+      {% endif %}
+      <form method="post" action="{% url 'password-change' %}" novalidate>
+        {% csrf_token %}
+        <div class="field">
+          <label for="{{ password_form.old_password.id_for_label }}">Current password</label>
+          {{ password_form.old_password }}{{ password_form.old_password.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ password_form.new_password1.id_for_label }}">New password</label>
+          {{ password_form.new_password1 }}{{ password_form.new_password1.errors }}
+          <div class="small muted">{{ password_form.new_password1.help_text|safe }}</div>
+        </div>
+        <div class="field">
+          <label for="{{ password_form.new_password2.id_for_label }}">Confirm new password</label>
+          {{ password_form.new_password2 }}{{ password_form.new_password2.errors }}
+        </div>
+        <button>Change password</button>
+      </form>
+    </section>
+
+    {% if can_connect_ai %}
+    <section class="card" id="ai">
+      <h2>AI model</h2>
+      <p class="muted">Orion works out each person's pace, workload and which dependencies are possible. The model you connect here ranks and explains those suggestions for you. It can't assign someone who isn't on the project or add a dependency that loops.</p>
+      <p>
+        {% if ai_model.connected %}
+          Connected: <span class="badge">{{ ai_model.provider }} / {{ ai_model.model }}</span>
+          {% if ai_model.key_hint %}<span class="small muted">key {{ ai_model.key_hint }}</span>{% endif %}
+        {% elif server_model %}
+          Not set. Using this server's default: <span class="badge">{{ server_model }}</span>
+        {% else %}
+          <span class="muted">Not connected. Suggestions use Orion's own ranking until you add a model.</span>
+        {% endif %}
+      </p>
+
+      <form method="post" action="{% url 'settings-ai' %}" novalidate autocomplete="off">
+        {% csrf_token %}
+        {{ ai_form.non_field_errors }}
+        <div class="grid2">
+          <div class="field"><label for="{{ ai_form.provider.id_for_label }}">Provider</label>{{ ai_form.provider }}{{ ai_form.provider.errors }}</div>
+          <div class="field"><label for="{{ ai_form.model.id_for_label }}">Model name</label>{{ ai_form.model }}{{ ai_form.model.errors }}</div>
+        </div>
+        <div class="field">
+          <label for="{{ ai_form.api_key.id_for_label }}">API key</label>{{ ai_form.api_key }}{{ ai_form.api_key.errors }}
+          <div class="small muted">{% if ai_model.key_hint %}Leave blank to keep the saved key ({{ ai_model.key_hint }}). {% endif %}Stored encrypted and never shown again. Not needed for Ollama.</div>
+        </div>
+        <div class="field">
+          <label for="{{ ai_form.base_url.id_for_label }}">{{ ai_form.base_url.label }}</label>{{ ai_form.base_url }}{{ ai_form.base_url.errors }}
+          <div class="small muted">For OpenRouter, Groq, LM Studio or a model on your home server, e.g. <code>http://homelab:11434</code> for Ollama.</div>
+        </div>
+        {% if ai_model.key_hint %}
+        <div class="checks"><div><label>{{ ai_form.remove_key }} {{ ai_form.remove_key.label }}</label></div></div>
+        {% endif %}
+        <button>Save AI model</button>
+      </form>
+
+      {% if ai_model.connected or server_model %}
+      <div class="row-actions section-gap">
+        <form method="post" action="{% url 'settings-ai-test' %}">{% csrf_token %}<button class="secondary">Test connection</button></form>
+        {% if ai_model.connected %}
+        <form method="post" action="{% url 'settings-ai-disconnect' %}">{% csrf_token %}<button class="secondary">Disconnect</button></form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="card" id="mcp">
+      <h2>MCP access</h2>
+      <p class="muted">Connect Claude Desktop, Claude Code or any other MCP client to Orion. It acts as you, with your permissions: it can read your projects, suggest assignees and dependencies, check scope, and make changes you approve.</p>
+      <p>Server address: <code>{{ mcp_url }}</code></p>
+
+      {% if new_token %}
+      <div class="msg msg-success">
+        New token “{{ new_token_name }}”. Copy it now: it won't be shown again.
+      </div>
+      <div class="code">{{ new_token }}</div>
+      <details class="howto" open>
+        <summary>How to connect</summary>
+        <p class="small"><strong>Claude Code</strong></p>
+        <div class="code">claude mcp add --transport http orion {{ mcp_url }} --header "Authorization: Bearer {{ new_token }}"</div>
+        <p class="small"><strong>Claude Desktop</strong> (Settings &rarr; Developer &rarr; Edit config). Needs Node.js for <code>npx</code>.</p>
+        <div class="code">{
+  "mcpServers": {
+    "orion": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "{{ mcp_url }}",
+               "--header", "Authorization: Bearer {{ new_token }}"]
+    }
+  }
+}</div>
+        <p class="small muted">Any other client: Streamable HTTP transport, the address above, and the header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+      </details>
+      {% endif %}
+
+      {% if tokens %}
+      <div class="table-wrap">
+      <table>
+        <tr><th>Name</th><th>Token</th><th>Created</th><th>Last used</th><th></th></tr>
+        {% for t in tokens %}
+        <tr>
+          <td>{{ t.name }}</td>
+          <td><code>{{ t.prefix }}…</code></td>
+          <td class="nowrap">{{ t.created_at|date:"M j, Y" }}</td>
+          <td class="nowrap">{{ t.last_used_at|date:"M j, g:i A"|default:"Never" }}</td>
+          <td>
+            <form method="post" action="{% url 'settings-token-revoke' t.pk %}">{% csrf_token %}<button class="link">Revoke</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      </div>
+      {% else %}
+      <p class="muted small">No tokens yet.</p>
+      {% endif %}
+
+      <form method="post" action="{% url 'settings-token-create' %}" class="section-gap" novalidate>
+        {% csrf_token %}
+        {{ token_form.non_field_errors }}
+        <div class="field"><label for="{{ token_form.name.id_for_label }}">New token name</label>{{ token_form.name }}{{ token_form.name.errors }}</div>
+        <button class="secondary">Create token</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Team capacity · Orion{% endblock %}
+
+{% block content %}
+<h1>Can the team take on a new project?</h1>
+<p class="muted">Before you say yes to a client, check whether the people you'd staff it with have the time. Orion assumes they finish their open work first, at their current pace.</p>
+
+<div class="card">
+  <form method="get" novalidate>
+    {{ form.non_field_errors }}
+    <div class="grid2">
+      <div class="field"><label for="{{ form.work_days.id_for_label }}">{{ form.work_days.label }}</label>{{ form.work_days }}{{ form.work_days.errors }}
+        <div class="small muted">Add up the task lengths: a 3-day task is 3 task-days.</div></div>
+      <div></div>
+      <div class="field"><label for="{{ form.start_date.id_for_label }}">{{ form.start_date.label }}</label>{{ form.start_date }}{{ form.start_date.errors }}</div>
+      <div class="field"><label for="{{ form.deadline.id_for_label }}">{{ form.deadline.label }}</label>{{ form.deadline }}{{ form.deadline.errors }}</div>
+    </div>
+    <div class="field checks"><label>{{ form.member_ids.label }}</label>{{ form.member_ids }}</div>
+    <button>Check capacity</button>
+  </form>
+</div>
+
+{% if result %}
+<div class="card">
+  <div class="page-head">
+    <h2>Result</h2>
+    <span class="status verdict-{{ result.verdict }}">{{ result.verdict_label }}</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="label">New work</div><div class="value">{{ result.work_days|floatformat:"-1" }}</div><div class="small muted">task-days</div></div>
+    <div class="stat"><div class="label">Free time by {{ result.deadline|date:"M j" }}</div><div class="value">{{ result.free_days|floatformat:1 }}</div><div class="small muted">task-days</div></div>
+    <div class="stat"><div class="label">Short by</div><div class="value">{{ result.shortfall|floatformat:1 }}</div><div class="small muted">task-days</div></div>
+  </div>
+  {% if result.verdict == "overcommits" %}<p>Taking this on would overcommit the team. Move the due date, add people, or cut scope by about {{ result.shortfall|floatformat:0 }} task-days.</p>
+  {% elif result.verdict == "tight" %}<p>It fits, but with less than 15% to spare. Any slip on current projects would push it late.</p>
+  {% else %}<p>The team has room for it.</p>{% endif %}
+  <div class="table-wrap">
+  <table>
+    <tr><th>Person</th><th>Availability</th><th>Pace</th><th>Open work</th><th>Free by due date</th></tr>
+    {% for m in result.members %}
+    <tr><td>{{ m.username }}</td><td><span class="status avail-{{ m.availability }}">{{ m.availability|capfirst }}</span></td>
+      <td>{{ m.pace_task_days_per_week }} / wk</td><td>{{ m.open_task_days_all_projects }}</td><td>{{ m.free_task_days_by_deadline }}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

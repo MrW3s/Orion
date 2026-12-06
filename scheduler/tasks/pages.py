@@ -67,8 +67,12 @@ def schedule(request, project_id: int):
     deps_form = EditDependenciesForm(posted if editing_deps else None, tasks=tasks, prefix="deps")
     update_form = UpdateTaskForm(posted if updating else None, members=members, tasks=tasks,
                                  prefix="upd")
+    prefill = None
+    if not posted:
+        from ai.views_assist import pop_prefill  # v5.1: "Describe a task" fills this form in
+        prefill = pop_prefill(request, project_id)
     form = AddTaskForm(posted if posted and not (editing_deps or updating) else None,
-                       members=members, tasks=tasks)
+                       members=members, tasks=tasks, initial=prefill)
 
     if update_form.is_valid():
         try:
@@ -110,8 +114,22 @@ def schedule(request, project_id: int):
                           for t in tasks},
         "show_risk": service.can_view_risk(request.user),  # PM story: slack + critical path
         "show_dashboard": status_dashboard_service().can_view(request.user),  # User Story 2
+        "show_ai": RoleService().can(request.user, "ai_dependencies")
+                   or RoleService().can(request.user, "ai_planning"),
+        "can_describe": RoleService().can(request.user, "connect_ai"),
+        "prefilled": bool(prefill),
+        "slipping": _slipping(request.user, tasks),
         "open_reports": len(service.open_gantt_reports(request.user, project_id)) if can_review else 0,
     })
+
+
+def _slipping(user, tasks) -> int:
+    """v5.1: how many tasks will push the project end back (PMs and admins see a banner)."""
+    if not RoleService().can(user, "ai_planning"):
+        return 0
+    from ai.signals import slip_warnings
+    start = tasks[0].project.start_date if tasks else None
+    return sum(1 for w in slip_warnings(tasks, project_start=start) if w.project_delay_days > 0)
 
 
 def _apply_update(service, user, data):
@@ -148,7 +166,13 @@ def gantt(request, project_id: int):
             return redirect("project-gantt", project_id=project_id)
 
     can_review = service.can_review_gantt_reports(request.user)
+    triage = None
+    if can_review and request.GET.get("triage") == "1":  # v5.1: likely causes behind each report
+        from ai.assistant import AssistantService
+        triage = AssistantService(task_service=service).triage_reports(
+            request.user, project_id, use_ai=request.GET.get("ai") != "0")
     return render(request, "tasks/gantt.html", {
+        "triage": triage,
         "project": project,
         "chart": build_chart(tasks, timezone.localdate()),
         "form": form,
@@ -173,6 +197,7 @@ def standup(request, project_id: int):
         "window": request.GET.get("window", "since_last"),
         "date_from": request.GET.get("from", ""),
         "date_to": request.GET.get("to", ""),
+        "can_summarize": RoleService().can(request.user, "connect_ai"),  # v5.1
     })
 
 

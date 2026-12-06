@@ -1,0 +1,57 @@
+{% extends "accounts/base.html" %}
+
+{% block title %}Plan from a brief · {{ project.name }} · Orion{% endblock %}
+{% block main_width %}1100px{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Plan from a brief</h1>
+  <a class="button secondary" href="{% url 'project-insights' project.pk %}">AI insights</a>
+  <a class="button secondary" href="{% url 'project-schedule' project.pk %}">Back to schedule</a>
+</div>
+<p class="muted">{{ project.name }}. Paste what the client asked for and get draft tasks with durations and dependencies. Nothing is added until you tick the ones you want and press Add.</p>
+
+<div class="card">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="draft">
+    {{ form.non_field_errors }}
+    <div class="field"><label for="{{ form.brief.id_for_label }}">{{ form.brief.label }}</label>{{ form.brief }}{{ form.brief.errors }}</div>
+    <div class="field" style="max-width: 260px"><label for="{{ form.start_date.id_for_label }}">{{ form.start_date.label }}</label>{{ form.start_date }}{{ form.start_date.errors }}
+      <div class="small muted">Blank: today, or when the project starts.</div></div>
+    <button>{% if rows %}Draft again{% else %}Draft tasks{% endif %}</button>
+  </form>
+</div>
+
+{% if rows %}
+<div class="card" id="draft">
+  <h2>Draft plan</h2>
+  <p class="small muted">{% if advice.ai_used %}Drafted by your AI model.{% else %}{{ advice.ai_note }}{% endif %}
+    {{ rows|length }} task{{ rows|length|pluralize }}, {{ total_days }} task-days, {{ plan_start_date|date:"M j" }} to {{ plan_end|date:"M j, Y" }}. Edit names and days here; dates are worked out again when you add them.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add">
+    <input type="hidden" name="start" value="{{ plan_start }}">
+    <input type="hidden" name="draft" value="{{ draft_json }}">
+    <div class="table-wrap">
+    <table>
+      <tr><th class="check">Add</th><th>Task</th><th>Days</th><th>Dates</th><th>Waits for</th><th>Who</th></tr>
+      {% for r in rows %}
+      <tr class="plan-row">
+        <td class="check"><input type="checkbox" name="pick-{{ r.key }}" checked aria-label="Add {{ r.title }}"></td>
+        <td><input type="text" name="title-{{ r.key }}" value="{{ r.title }}" maxlength="200" aria-label="Task name">
+          {% if r.description %}<div class="small muted">{{ r.description }}</div>{% endif %}</td>
+        <td><input type="number" name="days-{{ r.key }}" value="{{ r.duration_days }}" min="1" max="365" aria-label="Days"></td>
+        <td class="nowrap small">{{ r.start_date|date:"M j" }} &ndash; {{ r.end_date|date:"M j" }}</td>
+        <td class="small">{{ r.waits_for|join:", "|default:"&mdash;" }}</td>
+        <td class="small">{{ r.assignee|default:"&mdash;" }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    <p class="small muted">Unticked tasks are skipped, and anything that waited for them just starts earlier.</p>
+    <button>Add ticked tasks to the schedule</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

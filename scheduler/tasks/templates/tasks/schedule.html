@@ -7,10 +7,17 @@
 <div class="page-head">
   <h1>{{ project.name }}</h1>
   {% if show_dashboard %}<a class="button secondary" href="{% url 'project-dashboard' project.pk %}">Status dashboard</a>{% endif %}
+  {% if show_ai %}<a class="button secondary" href="{% url 'project-insights' project.pk %}">AI insights</a>{% endif %}
   <a class="button secondary" href="{% url 'project-standup' project.pk %}">Standup</a>
   <a class="button" href="{% url 'project-gantt' project.pk %}">Gantt chart</a>
 </div>
 <p class="muted">Project starts {{ project.start_date|date:"M j, Y" }}</p>
+{% if slipping %}
+  <div class="msg msg-error">
+    {{ slipping }} task{{ slipping|pluralize }} will push the project's end date back.
+    <a href="{% url 'project-insights' project.pk %}#warnings">See the early warnings</a>
+  </div>
+{% endif %}
 {% if open_reports %}
   <div class="msg msg-error">
     {{ open_reports }} open report{{ open_reports|pluralize }} that the Gantt chart looks wrong.
@@ -81,8 +88,22 @@
 {% endif %}
 {% endwith %}
 
-<div class="card">
+{% if can_describe %}
+<div class="card" id="describe-task">
+  <h2>Describe a task</h2>
+  <p class="small muted">Type it the way you'd say it: who, what, how long, and what it waits for. The form below fills in so you can check it before adding.</p>
+  <form method="post" action="{% url 'describe-task' project.pk %}" class="inline" novalidate>
+    {% csrf_token %}
+    <label for="describe-text" class="sr-only">Describe a task</label>
+    <input id="describe-text" name="text" maxlength="500" placeholder="e.g. bob builds the pricing page after the visual design, 3 days" class="grow">
+    <button class="secondary">Fill in the form</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card" id="add-task">
   <h2>Add a task</h2>
+  {% if prefilled %}<p class="small muted">Filled in from your description. Check every field, then add it.</p>{% endif %}
   {% if form.errors %}
     <div class="msg msg-error">
       The task wasn't added. {% for error in form.non_field_errors %}{{ error }}.{% empty %}Fix the fields marked below.{% endfor %}
